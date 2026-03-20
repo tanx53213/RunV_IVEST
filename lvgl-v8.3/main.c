@@ -5,14 +5,52 @@
 #include <pthread.h>
 #include <time.h>
 #include <sys/time.h>
+#include <sched.h>
+#include <signal.h>
 
 #include "mycode/include/test.h"
-#include "demo_ui/ui.h"
+#include "mycode/include/auth.h"
+#include "mycode/include/audio.h"
+#include "mycode/include/video.h"
+#include "mycode/include/entertainment.h"
+#include "mycode/include/gallery.h"
+#include "mycode/include/common.h"
+#include "mycode/include/boot_animation.h"
+#include "mycode/include/thread_manager.h"
+#include "mycode/include/media_thread.h"
+#include "mycode/include/fileio_thread.h"
+#include "mycode/include/business_thread.h"
+#include "ui/ui.h"
 
 #define DISP_BUF_SIZE (4 * 1024 * 1024)
 
+// 全局停止标志
+volatile sig_atomic_t g_running = 1;
+
+// 设置线程优先级
+static void set_thread_priority(pthread_t thread, int policy, int priority, int cpu_core) {
+    struct sched_param param;
+    
+    // 设置调度策略和优先级
+    param.sched_priority = priority;
+    pthread_setschedparam(thread, policy, &param);
+    
+    // 注意：CPU亲和性设置暂时注释掉，以避免链接错误
+    // 在目标平台上可能需要特定的库支持
+    /*
+    cpu_set_t cpuset;
+    CPU_ZERO(&cpuset);
+    CPU_SET(cpu_core, &cpuset);
+    pthread_setaffinity_np(thread, sizeof(cpu_set_t), &cpuset);
+    */
+}
+
+
+
 int main(void)
 {
+    // 显示开机动画
+    boot_animation_show();
    
     lv_init(); //初始化LittlevGL
 
@@ -49,13 +87,69 @@ int main(void)
     lv_indev_set_cursor(mouse_indev, cursor_obj);       //将鼠标光标图像对象与输入设备驱动关联
 
  //附加my_code于此
-    ui_init();//初始化用户界面
+    // 初始化系统模块
+ // ★★★ 添加调试日志 ★★★
+ printf("\n========================================\n");
+ printf("开始初始化系统模块...\n");
+ printf("========================================\n");
+ 
+ // 初始化系统模块
+ printf("[INIT] common_init()...\n");
+ common_init();
+ 
+ printf("[INIT] auth_init()...\n");
+ auth_init();
+ 
+ printf("[INIT] audio_init()...\n");
+ audio_init();
+ 
+ printf("[INIT] video_init()...\n");
+ video_init();
+ 
+ printf("[INIT] entertainment_init()...\n");
+ entertainment_init();  // 这里会打印 "Entertainment module initialized with 4 items"
+ 
+ printf("[INIT] gallery_init()...\n");
+ gallery_init();
+ 
+ printf("[INIT] ui_init()...\n");
+ ui_init();  // 这里会初始化所有UI屏幕，包括娱乐屏幕
+ 
+ printf("\n========================================\n");
+ printf("所有模块初始化完成!\n");
+ printf("系统启动成功，进入主循环...\n");
+ printf("========================================\n\n");
+    
+    // 初始化线程管理器
+    thread_manager_init();
+    
+    // 创建工作线程
+    pthread_t media_thread, fileio_thread, business_thread;
+    
+    pthread_create(&media_thread, NULL, media_thread_func, NULL);
+    pthread_create(&fileio_thread, NULL, fileio_thread_func, NULL);
+    pthread_create(&business_thread, NULL, business_thread_func, NULL);
+    
+    // 设置线程优先级
+    set_thread_priority(pthread_self(), SCHED_FIFO, 90, 0);       // GUI线程
+    set_thread_priority(media_thread, SCHED_FIFO, 80, 1);         // 媒体线程
+    set_thread_priority(fileio_thread, SCHED_OTHER, 0, 3);        // 文件线程
+    set_thread_priority(business_thread, SCHED_OTHER, 0, 3);      // 业务线程
 
    // 处理LittlevGL任务（无节拍模式）
-    while(1) {
+    while(g_running) {
         lv_timer_handler();//处理LittlevGL定时器任务
-        usleep(5000);
+        usleep(5000);  // 5ms, 保证 200fps
     }
+    
+    // 等待线程退出
+    pthread_join(media_thread, NULL);
+    pthread_join(fileio_thread, NULL);
+    pthread_join(business_thread, NULL);
+    
+    // 清理资源
+    video_cleanup();
+    thread_manager_deinit();
 
     return 0;
 }
@@ -68,3 +162,18 @@ int main(void)
     // test_buttonmatrix();
     // test_keyboard();
     // test_pinyin();
+
+// 自定义 tick 获取函数
+uint32_t custom_tick_get(void) {
+    static uint64_t start_ms = 0;
+    if(start_ms == 0) {
+        struct timeval tv;
+        gettimeofday(&tv, NULL);
+        start_ms = (tv.tv_sec * 1000) + (tv.tv_usec / 1000);
+    }
+    
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    uint64_t now_ms = (tv.tv_sec * 1000) + (tv.tv_usec / 1000);
+    return (uint32_t)(now_ms - start_ms);
+}
