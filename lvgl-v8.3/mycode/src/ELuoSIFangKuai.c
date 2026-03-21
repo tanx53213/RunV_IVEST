@@ -146,17 +146,17 @@ static void init_game() {
 static void update_game_labels() {
     if (score_label) {
         char buf[32];
-        sprintf(buf, "分数: %d", score);
+        sprintf(buf, "分数" LVGL_CN_COLON "%d", score);
         lv_label_set_text(score_label, buf);
     }
     if (level_label) {
         char buf[32];
-        sprintf(buf, "等级: %d", level);
+        sprintf(buf, "等级" LVGL_CN_COLON "%d", level);
         lv_label_set_text(level_label, buf);
     }
     if (speed_label) {
         char buf[32];
-        sprintf(buf, "速度: %dms", speed);
+        sprintf(buf, "速度" LVGL_CN_COLON "%dms", speed);
         lv_label_set_text(speed_label, buf);
     }
     if (status_label) {
@@ -292,11 +292,11 @@ static void clear_lines() {
         
         // 更新标签
         char buf[32];
-        sprintf(buf, "分数: %d", score);
+        sprintf(buf, "分数" LVGL_CN_COLON "%d", score);
         lv_label_set_text(score_label, buf);
-        sprintf(buf, "等级: %d", level);
+        sprintf(buf, "等级" LVGL_CN_COLON "%d", level);
         lv_label_set_text(level_label, buf);
-        sprintf(buf, "速度: %dms", speed);
+        sprintf(buf, "速度" LVGL_CN_COLON "%dms", speed);
         lv_label_set_text(speed_label, buf);
     }
 }
@@ -443,7 +443,9 @@ static void create_game_ui() {
    game_screen = lv_obj_create(NULL);  // ← 改这里
     lv_obj_set_size(game_screen, LV_HOR_RES, LV_VER_RES);
     lv_obj_set_style_bg_color(game_screen, lv_color_hex(0x111111), 0);
-    
+    lv_obj_clear_flag(game_screen, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(game_screen, 0, 0);
+
     // 创建标题
     lv_obj_t *title = lv_label_create(game_screen);
     lv_label_set_text(title, "俄罗斯方块");
@@ -458,16 +460,21 @@ static void create_game_ui() {
     lv_obj_set_style_bg_color(game_area, lv_color_hex(0x222222), 0);
     lv_obj_set_style_border_width(game_area, 2, 0);
     lv_obj_set_style_border_color(game_area, lv_color_hex(0xFFFFFF), 0);
-    
+    lv_obj_set_style_pad_all(game_area, 0, 0);
+    lv_obj_clear_flag(game_area, LV_OBJ_FLAG_SCROLLABLE);
+
     // 创建右侧信息区域
     lv_obj_t *info_area = lv_obj_create(game_screen);
     lv_obj_set_size(info_area, 200, LV_VER_RES - 80);
     lv_obj_align(info_area, LV_ALIGN_RIGHT_MID, -20, 0);
     lv_obj_set_style_bg_opa(info_area, 0, 0);
-    
+    lv_obj_set_style_pad_all(info_area, 0, 0);
+    lv_obj_clear_flag(info_area, LV_OBJ_FLAG_SCROLLABLE);
+
     // 创建下一个方块区域
     lv_obj_t *next_piece_label = lv_label_create(info_area);
-    lv_label_set_text(next_piece_label, "下一个方块：");
+    /* 不加全角冒号，避免后面无数字时像「空一格」 */
+    lv_label_set_text(next_piece_label, "下一个方块");
     lv_obj_align(next_piece_label, LV_ALIGN_TOP_LEFT, 0, 0);
     lv_obj_set_style_text_color(next_piece_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(next_piece_label, font ? font : &ui_font_Font2Simple, 0);
@@ -478,24 +485,26 @@ static void create_game_ui() {
     lv_obj_set_style_bg_color(next_piece_area, lv_color_hex(0x222222), 0);
     lv_obj_set_style_border_width(next_piece_area, 1, 0);
     lv_obj_set_style_border_color(next_piece_area, lv_color_hex(0xFFFFFF), 0);
-    
+    lv_obj_set_style_pad_all(next_piece_area, 0, 0);
+    lv_obj_clear_flag(next_piece_area, LV_OBJ_FLAG_SCROLLABLE);
+
     // 创建分数标签
     score_label = lv_label_create(info_area);
-    lv_label_set_text(score_label, "分数: 0");
+    lv_label_set_text(score_label, "分数" LVGL_CN_COLON "0");
     lv_obj_align(score_label, LV_ALIGN_TOP_LEFT, 0, 140);
     lv_obj_set_style_text_color(score_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(score_label, font ? font : &ui_font_Font2Simple, 0);
     
     // 创建等级标签
     level_label = lv_label_create(info_area);
-    lv_label_set_text(level_label, "等级: 1");
+    lv_label_set_text(level_label, "等级" LVGL_CN_COLON "1");
     lv_obj_align(level_label, LV_ALIGN_TOP_LEFT, 0, 170);
     lv_obj_set_style_text_color(level_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(level_label, font ? font : &ui_font_Font2Simple, 0);
     
     // 创建速度标签
     speed_label = lv_label_create(info_area);
-    lv_label_set_text(speed_label, "速度: 500ms");
+    lv_label_set_text(speed_label, "速度" LVGL_CN_COLON "500ms");
     lv_obj_align(speed_label, LV_ALIGN_TOP_LEFT, 0, 200);
     lv_obj_set_style_text_color(speed_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(speed_label, font ? font : &ui_font_Font2Simple, 0);
@@ -518,8 +527,9 @@ static void create_game_ui() {
     lv_obj_set_pos(btn_left, 0, control_y);
     lv_obj_set_style_bg_color(btn_left, lv_color_hex(0x0066CC), 0);
     lv_obj_t *label_left = lv_label_create(btn_left);
-    lv_label_set_text(label_left, LV_SYMBOL_LEFT);
+    lv_label_set_text(label_left, "左移");
     lv_obj_center(label_left);
+    lv_obj_set_style_text_color(label_left, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(label_left, font ? font : &ui_font_Font2Simple, 0);
     lv_obj_add_event_cb(btn_left, tetris_btn_left_cb, LV_EVENT_CLICKED, NULL);
     
@@ -529,8 +539,9 @@ static void create_game_ui() {
     lv_obj_set_pos(btn_right, btn_size + btn_spacing, control_y);
     lv_obj_set_style_bg_color(btn_right, lv_color_hex(0x0066CC), 0);
     lv_obj_t *label_right = lv_label_create(btn_right);
-    lv_label_set_text(label_right, LV_SYMBOL_RIGHT);
+    lv_label_set_text(label_right, "右移");
     lv_obj_center(label_right);
+    lv_obj_set_style_text_color(label_right, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(label_right, font ? font : &ui_font_Font2Simple, 0);
     lv_obj_add_event_cb(btn_right, tetris_btn_right_cb, LV_EVENT_CLICKED, NULL);
     
@@ -540,8 +551,9 @@ static void create_game_ui() {
     lv_obj_set_pos(btn_down, (btn_size + btn_spacing) * 2, control_y);
     lv_obj_set_style_bg_color(btn_down, lv_color_hex(0x0066CC), 0);
     lv_obj_t *label_down = lv_label_create(btn_down);
-    lv_label_set_text(label_down, LV_SYMBOL_DOWN);
+    lv_label_set_text(label_down, "下移");
     lv_obj_center(label_down);
+    lv_obj_set_style_text_color(label_down, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(label_down, font ? font : &ui_font_Font2Simple, 0);
     lv_obj_add_event_cb(btn_down, tetris_btn_down_cb, LV_EVENT_CLICKED, NULL);
     

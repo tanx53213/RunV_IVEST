@@ -7,25 +7,16 @@
 #include "gallery.h"
 #include "fileio_thread.h"
 
-// 图库导航回调
-static void on_gallery_navigate(void *result, void *user_data) {
-    // 导航操作完成，不需要特殊处理
-    // 图库模块会直接更新界面
-}
-
+/* 与 ui_galleryScreen 上「上一页」「下一页」按钮绑定（见 ui/ui.c） */
 void change_last(lv_event_t * e)
 {
-    // 调用图库模块的上一页功能
-    // 注意：这里直接调用图库函数，因为图库模块内部已经处理了线程安全
-    // 如果图库模块涉及大量文件I/O，应该使用文件I/O线程
+    (void)e;
     gallery_prev_image();
 }
 
 void change_next(lv_event_t * e)
 {
-    // 调用图库模块的下一页功能
-    // 注意：这里直接调用图库函数，因为图库模块内部已经处理了线程安全
-    // 如果图库模块涉及大量文件I/O，应该使用文件I/O线程
+    (void)e;
     gallery_next_image();
 }
 

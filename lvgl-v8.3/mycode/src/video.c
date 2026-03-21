@@ -82,12 +82,15 @@ static int start_mplayer(const char *video_path) {
         close(STDOUT_FILENO);
         close(STDERR_FILENO);
         
+        /*
+         * 不用 -fs：部分板子上画面高度缩到 390，底部约 90px 仍可能被 LVGL 控件占用；
+         * 若视频被裁切或仍全屏，请改回 scale=800:480 并自行接受「播放时盖住界面」。
+         */
         execlp("mplayer", "mplayer",
                "-slave", "-input", "file=" FIFO_PATH,
                "-quiet",
                "-vo", "fbdev2",
-               "-vf", "scale=800:480",
-               "-fs", "-zoom",
+               "-vf", "scale=800:390",
                video_path,
                NULL);
         perror("[Video] execlp mplayer");

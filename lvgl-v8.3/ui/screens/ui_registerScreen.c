@@ -96,6 +96,9 @@ void ui_registerScreen_screen_init(void)
     lv_obj_set_style_bg_opa(ui_AccountLabel6, 100, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_color(ui_AccountLabel6, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_opa(ui_AccountLabel6, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    /* label 默认不可点，必须可点击才能触发 LV_EVENT_CLICKED */
+    lv_obj_add_flag(ui_AccountLabel6, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_pad_all(ui_AccountLabel6, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_AccountLabel7 = lv_label_create(ui_registerScreen);
     lv_obj_set_width(ui_AccountLabel7, LV_SIZE_CONTENT);   /// 1
@@ -110,6 +113,8 @@ void ui_registerScreen_screen_init(void)
     lv_obj_set_style_bg_opa(ui_AccountLabel7, 100, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_color(ui_AccountLabel7, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_opa(ui_AccountLabel7, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_add_flag(ui_AccountLabel7, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_pad_all(ui_AccountLabel7, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_add_event_cb(ui_AccountRegisArea3, ui_event_AccountRegisArea3, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_passporttRegistArea4, ui_event_passporttRegistArea4, LV_EVENT_ALL, NULL);

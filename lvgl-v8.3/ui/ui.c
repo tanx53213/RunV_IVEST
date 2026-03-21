@@ -7,6 +7,10 @@
 #include "ui_helpers.h"
 #include "controller.h"
 #include "video.h"
+#include "auth.h"
+
+#include <stdio.h>
+#include <string.h>
 
 ///////////////////// VARIABLES ////////////////////
 
@@ -250,7 +254,7 @@ void ui_event_AccountRegisArea3(lv_event_t * e)
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * target = lv_event_get_target(e);
     if(event_code == LV_EVENT_CLICKED) {
-        _ui_keyboard_set_target(ui_Keyboard1,  ui_AccountArea1);
+        _ui_keyboard_set_target(ui_Keyboard1,  ui_AccountRegisArea3);
     }
     if(event_code == LV_EVENT_FOCUSED) {
         _ui_flag_modify(ui_Keyboard1, LV_OBJ_FLAG_HIDDEN, _UI_MODIFY_FLAG_REMOVE);
@@ -264,7 +268,7 @@ void ui_event_passporttRegistArea4(lv_event_t * e)
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * target = lv_event_get_target(e);
     if(event_code == LV_EVENT_CLICKED) {
-        _ui_keyboard_set_target(ui_Keyboard1,  ui_AccountArea1);
+        _ui_keyboard_set_target(ui_Keyboard1,  ui_passporttRegistArea4);
     }
     if(event_code == LV_EVENT_FOCUSED) {
         _ui_flag_modify(ui_Keyboard1, LV_OBJ_FLAG_HIDDEN, _UI_MODIFY_FLAG_REMOVE);
@@ -278,7 +282,7 @@ void ui_event_passporttRegistArea2(lv_event_t * e)
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * target = lv_event_get_target(e);
     if(event_code == LV_EVENT_CLICKED) {
-        _ui_keyboard_set_target(ui_Keyboard1,  ui_AccountArea1);
+        _ui_keyboard_set_target(ui_Keyboard1,  ui_passporttRegistArea2);
     }
     if(event_code == LV_EVENT_FOCUSED) {
         _ui_flag_modify(ui_Keyboard1, LV_OBJ_FLAG_HIDDEN, _UI_MODIFY_FLAG_REMOVE);
@@ -295,12 +299,38 @@ void ui_event_AccountLabel6(lv_event_t * e)
         _ui_screen_change(&ui_loginScreen, LV_SCR_LOAD_ANIM_FADE_ON, 500, 0, &ui_loginScreen_screen_init);
     }
 }
+static void register_screen_done_cb(auth_state_t state, const char *message)
+{
+    if (state == AUTH_STATE_LOGGED_IN) {
+        /* 仅完成注册，不保持已登录状态；回到登录页用新账号登录 */
+        auth_logout();
+        _ui_screen_change(&ui_loginScreen, LV_SCR_LOAD_ANIM_FADE_ON, 500, 0, &ui_loginScreen_screen_init);
+    } else if (state == AUTH_STATE_ERROR) {
+        printf("[注册失败] %s\n", message ? message : "");
+    }
+}
+
 void ui_event_AccountLabel7(lv_event_t * e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * target = lv_event_get_target(e);
     if(event_code == LV_EVENT_CLICKED) {
-        _ui_screen_change(&ui_loginScreen, LV_SCR_LOAD_ANIM_FADE_ON, 500, 0, &ui_loginScreen_screen_init);
+        const char *acc  = lv_textarea_get_text(ui_AccountRegisArea3);
+        const char *pw1  = lv_textarea_get_text(ui_passporttRegistArea4);
+        const char *pw2  = lv_textarea_get_text(ui_passporttRegistArea2);
+        if (!acc || !pw1 || !pw2) {
+            return;
+        }
+        if (strcmp(pw1, pw2) != 0) {
+            printf("[注册失败] 两次输入的密码不一致\n");
+            return;
+        }
+        user_info_t u;
+        memset(&u, 0, sizeof(u));
+        strncpy(u.username, acc, sizeof(u.username) - 1);
+        strncpy(u.password, pw1, sizeof(u.password) - 1);
+        /* 界面无邮箱栏，留空；文件行仍为 username\tpassword\t */
+        auth_register(&u, register_screen_done_cb);
     }
 }
 void ui_event_TextArea8(lv_event_t * e)

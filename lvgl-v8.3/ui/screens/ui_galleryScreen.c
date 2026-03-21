@@ -2,6 +2,11 @@
 // SquareLine Studio version: SquareLine Studio 1.4.2
 // LVGL version: 8.3.11
 // Project name: SquareLine_Project
+//
+// 业务逻辑（勿在本文件写 BMP/翻页实现）：
+//   controller.c → gallery_init_display(ui_galleryScreen)
+//   ui_events.c  → change_last / change_next → gallery_prev_image / gallery_next_image
+//   gallery.c    → 扫描 ./mycode/data/gallery 下 BMP 并画到本屏上的容器
 
 #include "../ui.h"
 

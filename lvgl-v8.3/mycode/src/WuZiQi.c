@@ -86,52 +86,129 @@ static void init_game() {
     update_status();
 }
 
-// 绘制棋盘
-static void draw_board() {
-    if (!game_area) return;
-    
-    // 清除游戏区域
-    lv_obj_clean(game_area);
-    
-    // 绘制棋盘网格
+/* 交叉点坐标：边距后第 i、j 条线交点（与 15×15 逻辑坐标一致） */
+static void board_pixel_at(int i, int j, lv_coord_t *cx, lv_coord_t *cy)
+{
+    const lv_coord_t m = CELL_SIZE / 2;
+    *cx = m + (lv_coord_t)i * CELL_SIZE;
+    *cy = m + (lv_coord_t)j * CELL_SIZE;
+}
+
+static void style_line_obj(lv_obj_t *o)
+{
+    lv_obj_set_style_border_width(o, 0, 0);
+    lv_obj_set_style_pad_all(o, 0, 0);
+    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(o, LV_OBJ_FLAG_CLICKABLE);
+}
+
+/* 绘制棋盘：仅横竖线 + 交叉点透明热区 + 最上层圆形棋子（棋子不可点，点击穿透到热区） */
+static void draw_board(void)
+{
+    if (!game_area) {
+        return;
+    }
+
+    const lv_coord_t m = CELL_SIZE / 2;
+    const lv_coord_t inner_w = GAME_WIDTH - 2 * m;
+    const lv_coord_t inner_h = GAME_HEIGHT - 2 * m;
+    const int line_w = 2;
+    const int hit_sz = 28;
+    const int stone_d = 22;
+
+    /* 释放旧热区上的 user_data，再清空子对象 */
     for (int i = 0; i < BOARD_SIZE; i++) {
         for (int j = 0; j < BOARD_SIZE; j++) {
-            // 创建棋盘格子
-            lv_obj_t *cell = lv_obj_create(game_area);
-            lv_obj_set_size(cell, CELL_SIZE, CELL_SIZE);
-            lv_obj_set_pos(cell, i * CELL_SIZE, j * CELL_SIZE);
-            lv_obj_set_style_bg_color(cell, lv_color_hex(0x222222), 0);
-            lv_obj_set_style_border_width(cell, 1, 0);
-            lv_obj_set_style_border_color(cell, lv_color_hex(0x444444), 0);
-            
-            // 绘制棋子
-            if (board[i][j] == BLACK) {
-                lv_obj_t *stone = lv_obj_create(cell);
-                lv_obj_set_size(stone, CELL_SIZE - 4, CELL_SIZE - 4);
-                lv_obj_set_pos(stone, 2, 2);
-                lv_obj_set_style_bg_color(stone, lv_color_hex(0x000000), 0);
-                lv_obj_set_style_border_width(stone, 0, 0);
-                lv_obj_set_style_radius(stone, (CELL_SIZE - 4) / 2, 0);
-            } else if (board[i][j] == WHITE) {
-                lv_obj_t *stone = lv_obj_create(cell);
-                lv_obj_set_size(stone, CELL_SIZE - 4, CELL_SIZE - 4);
-                lv_obj_set_pos(stone, 2, 2);
-                lv_obj_set_style_bg_color(stone, lv_color_hex(0xFFFFFF), 0);
-                lv_obj_set_style_border_width(stone, 1, 0);
-                lv_obj_set_style_border_color(stone, lv_color_hex(0x000000), 0);
-                lv_obj_set_style_radius(stone, (CELL_SIZE - 4) / 2, 0);
+            if (board_grid[i][j]) {
+                int *coords = lv_obj_get_user_data(board_grid[i][j]);
+                if (coords) {
+                    free(coords);
+                }
+                board_grid[i][j] = NULL;
             }
-            
-            // 保存格子对象
-            board_grid[i][j] = cell;
-            
-            // 添加点击事件
-            lv_obj_add_event_cb(cell, game_click_handler, LV_EVENT_CLICKED, NULL);
-            // 设置用户数据为坐标
+        }
+    }
+    lv_obj_clean(game_area);
+
+    /* 1) 竖线（最底层） */
+    for (int i = 0; i < BOARD_SIZE; i++) {
+        lv_coord_t cx, cy;
+        board_pixel_at(i, 0, &cx, &cy);
+        (void)cy;
+        lv_obj_t *ln = lv_obj_create(game_area);
+        lv_obj_set_size(ln, line_w, inner_h);
+        lv_obj_set_pos(ln, cx - line_w / 2, m);
+        lv_obj_set_style_bg_color(ln, lv_color_hex(0x1A0F08), 0);
+        lv_obj_set_style_bg_opa(ln, LV_OPA_COVER, 0);
+        style_line_obj(ln);
+    }
+    /* 2) 横线 */
+    for (int j = 0; j < BOARD_SIZE; j++) {
+        lv_coord_t cx, cy;
+        board_pixel_at(0, j, &cx, &cy);
+        (void)cx;
+        lv_obj_t *ln = lv_obj_create(game_area);
+        lv_obj_set_size(ln, inner_w, line_w);
+        lv_obj_set_pos(ln, m, cy - line_w / 2);
+        lv_obj_set_style_bg_color(ln, lv_color_hex(0x1A0F08), 0);
+        lv_obj_set_style_bg_opa(ln, LV_OPA_COVER, 0);
+        style_line_obj(ln);
+    }
+
+    /* 3) 交叉点透明可点热区（在棋子之下创建，见下） */
+    for (int i = 0; i < BOARD_SIZE; i++) {
+        for (int j = 0; j < BOARD_SIZE; j++) {
+            lv_coord_t cx, cy;
+            board_pixel_at(i, j, &cx, &cy);
+
+            lv_obj_t *hit = lv_obj_create(game_area);
+            lv_obj_set_size(hit, hit_sz, hit_sz);
+            lv_obj_set_pos(hit, cx - hit_sz / 2, cy - hit_sz / 2);
+            lv_obj_set_style_bg_opa(hit, LV_OPA_TRANSP, 0);
+            lv_obj_set_style_border_width(hit, 0, 0);
+            lv_obj_clear_flag(hit, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_add_flag(hit, LV_OBJ_FLAG_CLICKABLE);
+
             int *coords = malloc(sizeof(int) * 2);
+            if (!coords) {
+                lv_obj_del(hit);
+                continue;
+            }
             coords[0] = i;
             coords[1] = j;
-            lv_obj_set_user_data(cell, coords);
+            lv_obj_set_user_data(hit, coords);
+            lv_obj_add_event_cb(hit, game_click_handler, LV_EVENT_CLICKED, NULL);
+
+            board_grid[i][j] = hit;
+        }
+    }
+
+    /* 4) 棋子画在最上层：不可点击，触摸会落到下层热区 */
+    for (int i = 0; i < BOARD_SIZE; i++) {
+        for (int j = 0; j < BOARD_SIZE; j++) {
+            if (board[i][j] == EMPTY) {
+                continue;
+            }
+            lv_coord_t cx, cy;
+            board_pixel_at(i, j, &cx, &cy);
+
+            lv_obj_t *stone = lv_obj_create(game_area);
+            lv_obj_set_size(stone, stone_d, stone_d);
+            lv_obj_set_pos(stone, cx - stone_d / 2, cy - stone_d / 2);
+            lv_obj_clear_flag(stone, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_clear_flag(stone, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_set_style_radius(stone, stone_d / 2, 0);
+            lv_obj_set_style_pad_all(stone, 0, 0);
+
+            if (board[i][j] == BLACK) {
+                lv_obj_set_style_bg_color(stone, lv_color_hex(0x101010), 0);
+                lv_obj_set_style_border_width(stone, 2, 0);
+                lv_obj_set_style_border_color(stone, lv_color_hex(0x5A5A5A), 0);
+            } else {
+                lv_obj_set_style_bg_color(stone, lv_color_hex(0xF5F5F5), 0);
+                lv_obj_set_style_border_width(stone, 2, 0);
+                lv_obj_set_style_border_color(stone, lv_color_hex(0x303030), 0);
+            }
         }
     }
 }
@@ -231,7 +308,7 @@ static void update_status() {
         }
     } else {
         lv_label_set_text(status_label, "游戏进行中");
-        lv_label_set_text(player_label, current_player == BLACK ? "当前玩家：黑方" : "当前玩家：白方");
+        lv_label_set_text(player_label, current_player == BLACK ? "当前玩家" LVGL_CN_COLON "黑方" : "当前玩家" LVGL_CN_COLON "白方");
     }
 }
 
@@ -248,7 +325,9 @@ static void create_game_ui() {
   game_screen = lv_obj_create(NULL);  // ← 改这里
     lv_obj_set_size(game_screen, LV_HOR_RES, LV_VER_RES);
     lv_obj_set_style_bg_color(game_screen, lv_color_hex(0x111111), 0);
-    
+    lv_obj_clear_flag(game_screen, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(game_screen, 0, 0);
+
     // 创建标题
     lv_obj_t *title = lv_label_create(game_screen);
     lv_label_set_text(title, "五子棋游戏");
@@ -263,7 +342,9 @@ static void create_game_ui() {
     lv_obj_set_style_bg_color(game_area, lv_color_hex(0x8B4513), 0); // 木色棋盘
     lv_obj_set_style_border_width(game_area, 2, 0);
     lv_obj_set_style_border_color(game_area, lv_color_hex(0x000000), 0);
-    
+    lv_obj_set_style_pad_all(game_area, 0, 0);
+    lv_obj_clear_flag(game_area, LV_OBJ_FLAG_SCROLLABLE);
+
     // 创建状态标签
     status_label = lv_label_create(game_screen);
     lv_label_set_text(status_label, "游戏进行中");
@@ -273,14 +354,14 @@ static void create_game_ui() {
     
     // 创建玩家标签
     player_label = lv_label_create(game_screen);
-    lv_label_set_text(player_label, "当前玩家：黑方");
+    lv_label_set_text(player_label, "当前玩家" LVGL_CN_COLON "黑方");
     lv_obj_align(player_label, LV_ALIGN_BOTTOM_MID, 0, -80);
     lv_obj_set_style_text_color(player_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(player_label, font ? font : &ui_font_Font2Simple, 0);
     
     // 创建控制提示
     lv_obj_t *hint = lv_label_create(game_screen);
-    lv_label_set_text(hint, "控制：点击棋盘落子，黑方先行");
+    lv_label_set_text(hint, "控制" LVGL_CN_COLON "点击棋盘落子，黑方先行");
     lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -20);
     lv_obj_set_style_text_color(hint, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(hint, font ? font : &ui_font_Font2Simple, 0);

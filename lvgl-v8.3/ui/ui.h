@@ -28,9 +28,9 @@ extern lv_obj_t * ui_AccountLabel1;
 extern lv_obj_t * ui_PasswordLabel2;
 extern lv_obj_t * ui_Keyboard1;
 void ui_event_TextArea1(lv_event_t * e);
-extern lv_obj_t * ui_TextArea1;
+extern lv_obj_t * ui_TextArea1; /* 登录屏：实为可点击 label「登录」 */
 void ui_event_TextArea4(lv_event_t * e);
-extern lv_obj_t * ui_TextArea4;
+extern lv_obj_t * ui_TextArea4; /* 登录屏：实为可点击 label「注册」 */
 // SCREEN: ui_mainScreen
 void ui_mainScreen_screen_init(void);
 void ui_event_mainScreen(lv_event_t * e);

@@ -1,5 +1,4 @@
 #include "gallery.h"
-#include "font_manager.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -10,7 +9,16 @@
 #include <unistd.h>
 #include <dirent.h>
 
-#include "ui/ui.h"  // ★ 添加这个头文件
+// 图片信息（仅本模块使用）
+typedef struct {
+    char filename[256];
+    char title[100];
+    int width;
+    int height;
+    long size;
+    time_t timestamp;
+} image_info_t;
+
 // 图片列表
 #define MAX_IMAGES 100
 static image_info_t images[MAX_IMAGES];
@@ -20,12 +28,8 @@ static int current_image_index = 0;
 // 图库界面相关变量
 static lv_obj_t *gallery_screen;
 static lv_obj_t *image_container;
-static lv_obj_t *image_display;
 static lv_obj_t *image_canvas;  // Canvas对象用于显示图片
 static lv_color_t *canvas_buffer = NULL;  // Canvas缓冲区
-static lv_obj_t *prev_button;
-static lv_obj_t *next_button;
-static lv_obj_t *exit_button;
 
 // 图片路径
 #define GALLERY_PATH "./mycode/data/gallery"
@@ -123,8 +127,8 @@ void gallery_init(void) {
     printf("Gallery module initialized with %d images\n", image_count);
 }
 
-// 加载并显示图片
-void gallery_show_image(const char *filename, lv_obj_t *container) {
+// 加载并显示图片（供本模块 prev/next / init_display 使用）
+static void gallery_show_image(const char *filename, lv_obj_t *container) {
     // 这里可以实现加载并显示图片的逻辑
     printf("Showing image: %s in container\n", filename);
     
@@ -132,9 +136,6 @@ void gallery_show_image(const char *filename, lv_obj_t *container) {
     int bmp_fd = open(filename, O_RDONLY);
     if (bmp_fd == -1) {
         perror("Failed to open BMP file");
-        if (image_display) {
-            lv_label_set_text(image_display, "Failed to open image");
-        }
         return;
     }
     
@@ -143,9 +144,6 @@ void gallery_show_image(const char *filename, lv_obj_t *container) {
     if (read(bmp_fd, &bfh, sizeof(bfh)) != sizeof(bfh)) {
         perror("Failed to read BMP file header");
         close(bmp_fd);
-        if (image_display) {
-            lv_label_set_text(image_display, "Invalid BMP file");
-        }
         return;
     }
     
@@ -153,9 +151,6 @@ void gallery_show_image(const char *filename, lv_obj_t *container) {
     if (bfh.bfType != 0x4D42) { // BM
         printf("Not a BMP file: %s\n", filename);
         close(bmp_fd);
-        if (image_display) {
-            lv_label_set_text(image_display, "Not a BMP file");
-        }
         return;
     }
     
@@ -164,9 +159,6 @@ void gallery_show_image(const char *filename, lv_obj_t *container) {
     if (read(bmp_fd, &bih, sizeof(bih)) != sizeof(bih)) {
         perror("Failed to read BMP info header");
         close(bmp_fd);
-        if (image_display) {
-            lv_label_set_text(image_display, "Invalid BMP file");
-        }
         return;
     }
     
@@ -178,9 +170,6 @@ void gallery_show_image(const char *filename, lv_obj_t *container) {
     if (bih.biBitCount != 24) {
         printf("Only 24-bit BMP files are supported\n");
         close(bmp_fd);
-        if (image_display) {
-            lv_label_set_text(image_display, "Unsupported BMP format");
-        }
         return;
     }
     
@@ -192,9 +181,6 @@ void gallery_show_image(const char *filename, lv_obj_t *container) {
     if (bmp_buf == NULL) {
         perror("Failed to allocate memory for BMP data");
         close(bmp_fd);
-        if (image_display) {
-            lv_label_set_text(image_display, "Memory allocation failed");
-        }
         return;
     }
     
@@ -204,9 +190,6 @@ void gallery_show_image(const char *filename, lv_obj_t *container) {
         perror("Failed to read BMP data");
         free(bmp_buf);
         close(bmp_fd);
-        if (image_display) {
-            lv_label_set_text(image_display, "Failed to read image data");
-        }
         return;
     }
     
@@ -218,9 +201,6 @@ void gallery_show_image(const char *filename, lv_obj_t *container) {
     if (lcd_buf == NULL) {
         perror("Failed to allocate memory for LCD data");
         free(bmp_buf);
-        if (image_display) {
-            lv_label_set_text(image_display, "Memory allocation failed");
-        }
         return;
     }
     
@@ -305,64 +285,10 @@ void gallery_show_image(const char *filename, lv_obj_t *container) {
     lv_obj_set_size(image_canvas, canvas_width, canvas_height);
     lv_obj_center(image_canvas);
     
-    // 更新图片信息标签
-    if (image_display) {
-        const char *filename_only = strrchr(filename, '/');
-        filename_only = filename_only ? filename_only + 1 : filename;
-        
-        char info[256];
-        sprintf(info, "%s\n%dx%d", filename_only, bih.biWidth, bih.biHeight);
-        lv_label_set_text(image_display, info);
-    }
-    
     printf("Image displayed successfully: %s (%dx%d)\n", filename, bih.biWidth, bih.biHeight);
 }
 
-// 扫描图片文件
-void gallery_scan_files(void) {
-    // 这里可以实现扫描图片文件的逻辑
-    printf("Scanning image files\n");
-}
-
-// 获取图片文件列表
-int gallery_get_file_list(image_info_t **images_ptr, int *count) {
-    *images_ptr = images;
-    *count = image_count;
-    return 0;
-}
-
-// 获取图片缩略图
-lv_img_dsc_t *gallery_get_thumbnail(const char *filename, int max_width, int max_height) {
-    // 这里可以实现获取图片缩略图的逻辑
-    printf("Getting thumbnail for: %s\n", filename);
-    return NULL;
-}
-
-// 向前翻页回调
-static void prev_button_cb(lv_event_t *event) {
-    if (current_image_index > 0) {
-        current_image_index--;
-        gallery_show_image(images[current_image_index].filename, image_container);
-    }
-}
-
-// 向后翻页回调
-static void next_button_cb(lv_event_t *event) {
-    if (current_image_index < image_count - 1) {
-        current_image_index++;
-        gallery_show_image(images[current_image_index].filename, image_container);
-    }
-}
-
-// 退出回调
-static void exit_button_cb(lv_event_t *event) {
-    if (gallery_screen) {
-        lv_obj_del(gallery_screen);
-        gallery_screen = NULL;
-    }
-}
-
-// 初始化图库显示（在ui_galleryScreen上）
+// 初始化图库显示（在 ui_galleryScreen 上，与 SquareLine 画面配合）
 void gallery_init_display(lv_obj_t *screen) {
     static int s_inited;
     if (!screen) {
@@ -374,7 +300,6 @@ void gallery_init_display(lv_obj_t *screen) {
     }
     s_inited = 1;
 
-    // 使用传入的screen作为gallery_screen
     gallery_screen = screen;
     
     // 创建图片容器
@@ -390,105 +315,10 @@ void gallery_init_display(lv_obj_t *screen) {
         lv_obj_center(image_canvas);
     }
     
-    // 创建图片信息显示区域 (放在左上角)
-    image_display = lv_label_create(image_container);
-    lv_obj_set_size(image_display, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(image_display, LV_ALIGN_TOP_LEFT, 10, 10);
-    lv_obj_set_style_text_color(image_display, lv_color_hex(0xFFFFFF), 0);
-    lv_font_t *font = get_font();
-    if (font) {
-        lv_obj_set_style_text_font(image_display, font, 0);
-    }
-    lv_obj_set_style_bg_color(image_display, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_bg_opa(image_display, 128, 0);
-    lv_obj_set_style_pad_all(image_display, 5, 0);
-    
     // 显示第一张图片
     if (image_count > 0) {
         gallery_show_image(images[current_image_index].filename, image_container);
     }
-}
-
-// 显示图库界面
-void gallery_show_ui(void) {
-    // 创建图库屏幕
-    gallery_screen = lv_obj_create(lv_scr_act());
-    lv_obj_set_size(gallery_screen, LV_HOR_RES, LV_VER_RES);
-    lv_obj_set_style_bg_color(gallery_screen, lv_color_hex(0x000000), 0);
-    
-    // 创建图片容器
-    image_container = lv_obj_create(gallery_screen);
-    lv_obj_set_size(image_container, LV_HOR_RES - 100, LV_VER_RES - 100);
-    lv_obj_align(image_container, LV_ALIGN_CENTER, 0, 0);
-    lv_obj_set_style_bg_color(image_container, lv_color_hex(0x222222), 0);
-    
-    // 创建Canvas对象用于显示图片
-    image_canvas = lv_canvas_create(image_container);
-    if (image_canvas) {
-        lv_obj_center(image_canvas);
-    }
-    
-    // 创建图片信息显示区域 (放在左上角)
-    image_display = lv_label_create(image_container);
-    lv_obj_set_size(image_display, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_align(image_display, LV_ALIGN_TOP_LEFT, 10, 10);
-    lv_obj_set_style_text_color(image_display, lv_color_hex(0xFFFFFF), 0);
-    lv_font_t *font = get_font();
-    if (font) {
-        lv_obj_set_style_text_font(image_display, font, 0);
-    }
-    lv_obj_set_style_bg_color(image_display, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_bg_opa(image_display, 128, 0);
-    lv_obj_set_style_pad_all(image_display, 5, 0);
-    
-    // 创建向前翻页按钮
-    prev_button = lv_btn_create(gallery_screen);
-    lv_obj_set_size(prev_button, 80, 40);
-    lv_obj_align(prev_button, LV_ALIGN_LEFT_MID, 10, 0);
-    lv_obj_set_style_bg_color(prev_button, lv_color_hex(0x333333), 0);
-    
-    lv_obj_t *prev_label = lv_label_create(prev_button);
-    lv_label_set_text(prev_label, "向前翻页");
-    lv_obj_center(prev_label);
-    lv_obj_set_style_text_color(prev_label, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_set_style_text_font(prev_label, get_font(), 0);
-    
-    // 创建向后翻页按钮
-    next_button = lv_btn_create(gallery_screen);
-    lv_obj_set_size(next_button, 80, 40);
-    lv_obj_align(next_button, LV_ALIGN_RIGHT_MID, -10, 0);
-    lv_obj_set_style_bg_color(next_button, lv_color_hex(0x333333), 0);
-    
-    lv_obj_t *next_label = lv_label_create(next_button);
-    lv_label_set_text(next_label, "向后翻页");
-    lv_obj_center(next_label);
-    lv_obj_set_style_text_color(next_label, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_set_style_text_font(next_label, get_font(), 0);
-    
-    // 创建退出按钮
-    exit_button = lv_btn_create(gallery_screen);
-    lv_obj_set_size(exit_button, 60, 30);
-    lv_obj_align(exit_button, LV_ALIGN_TOP_RIGHT, -10, 10);
-    lv_obj_set_style_bg_color(exit_button, lv_color_hex(0x444444), 0);
-    
-    lv_obj_t *exit_label = lv_label_create(exit_button);
-    lv_label_set_text(exit_label, "退出");
-    lv_obj_center(exit_label);
-    lv_obj_set_style_text_color(exit_label, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_set_style_text_font(exit_label, get_font(), 0);
-    
-    // 添加事件回调
-    lv_obj_add_event_cb(prev_button, prev_button_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(next_button, next_button_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(exit_button, exit_button_cb, LV_EVENT_CLICKED, NULL);
-    
-    // 显示第一张图片
-    if (image_count > 0) {
-        gallery_show_image(images[current_image_index].filename, image_container);
-    }
-    
-    // 显示图库屏幕
-    lv_scr_load(gallery_screen);
 }
 
 // 显示上一张图片
@@ -514,14 +344,5 @@ void gallery_next_image(void) {
         printf("Showing next image: %s\n", images[current_image_index].filename);
     } else {
         printf("Already at last image\n");
-    }
-}
-
-// 释放缩略图内存
-void gallery_free_thumbnail(lv_img_dsc_t *thumbnail) {
-    // 这里可以实现释放缩略图内存的逻辑
-    if (thumbnail) {
-        printf("Freeing thumbnail\n");
-        // 实际项目中需要释放内存
     }
 }

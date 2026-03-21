@@ -18,6 +18,7 @@
 #include "entertainment.h"
 #include "video.h"
 #include "gallery.h"
+#include "video_screen_ext.h"
 
 // ─────────────────────────────────────────────
 // LED 设备宏定义
@@ -330,13 +331,70 @@ void ui_event_SwitchAlarm(lv_event_t *e)
 // ─────────────────────────────────────────────
 // 视频 / 游戏 / 图库：与 SquareLine 界面挂钩
 // ─────────────────────────────────────────────
-static void cb_video_screen_loaded(lv_event_t *e)
+
+/* 娱乐屏：选游戏后先显示滑块“加载”动画，再启动游戏 */
+static lv_timer_t *s_ent_load_timer;
+static char s_ent_pending_name[64];
+static int s_ent_load_progress;
+
+static void entertainment_cancel_loading_ui(void)
 {
-    if (lv_event_get_code(e) != LV_EVENT_SCREEN_LOADED) {
+    if (s_ent_load_timer) {
+        lv_timer_del(s_ent_load_timer);
+        s_ent_load_timer = NULL;
+    }
+    s_ent_load_progress = 0;
+    s_ent_pending_name[0] = '\0';
+    if (ui_Dropdown1) {
+        lv_obj_clear_state(ui_Dropdown1, LV_STATE_DISABLED);
+    }
+    if (ui_Slider1) {
+        lv_slider_set_value(ui_Slider1, 0, LV_ANIM_OFF);
+        lv_obj_add_flag(ui_Slider1, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (ui_Label6) {
+        lv_obj_add_flag(ui_Label6, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void entertainment_loading_timer_cb(lv_timer_t *t)
+{
+    (void)t;
+
+    /* 已离开娱乐屏则取消，避免野指针或误启动 */
+    if (!ui_entertainmentScreen || lv_scr_act() != ui_entertainmentScreen) {
+        entertainment_cancel_loading_ui();
         return;
     }
-    printf("[UI] 视频屏已显示，开始播放（无文件时请放 ./mycode/data/video/ 或设 VIDEO_PATH）\n");
-    video_play(NULL, NULL, NULL);
+
+    s_ent_load_progress += 7;
+    if (s_ent_load_progress >= 100) {
+        s_ent_load_progress = 100;
+        if (ui_Slider1) {
+            lv_slider_set_value(ui_Slider1, 100, LV_ANIM_OFF);
+        }
+        lv_timer_del(s_ent_load_timer);
+        s_ent_load_timer = NULL;
+
+        if (ui_Dropdown1) {
+            lv_obj_clear_state(ui_Dropdown1, LV_STATE_DISABLED);
+        }
+        if (ui_Slider1) {
+            lv_obj_add_flag(ui_Slider1, LV_OBJ_FLAG_HIDDEN);
+        }
+        if (ui_Label6) {
+            lv_obj_add_flag(ui_Label6, LV_OBJ_FLAG_HIDDEN);
+        }
+
+        entertainment_launch(s_ent_pending_name);
+        s_ent_pending_name[0] = '\0';
+        s_ent_load_progress = 0;
+        return;
+    }
+
+    if (ui_Slider1) {
+        lv_slider_set_value(ui_Slider1, s_ent_load_progress, LV_ANIM_OFF);
+    }
 }
 
 static void cb_entertainment_dropdown(lv_event_t *e)
@@ -344,17 +402,37 @@ static void cb_entertainment_dropdown(lv_event_t *e)
     if (lv_event_get_code(e) != LV_EVENT_VALUE_CHANGED) {
         return;
     }
+    if (s_ent_load_timer) {
+        return; /* 正在加载中，忽略新的选择 */
+    }
+
     lv_obj_t *dd = lv_event_get_target(e);
     char name[100];
     lv_dropdown_get_selected_str(dd, name, sizeof(name));
     if (name[0] == '\0') {
         return;
     }
-    printf("[UI] 下拉选择游戏: %s\n", name);
-    entertainment_launch(name);
+
+    printf("[UI] 下拉选择游戏: %s（加载中…）\n", name);
+
+    strncpy(s_ent_pending_name, name, sizeof(s_ent_pending_name) - 1);
+    s_ent_pending_name[sizeof(s_ent_pending_name) - 1] = '\0';
+    s_ent_load_progress = 0;
+
     if (ui_Label6) {
-        lv_label_set_text(ui_Label6, "游戏已启动");
+        lv_label_set_text(ui_Label6, "游戏加载中…");
+        lv_obj_clear_flag(ui_Label6, LV_OBJ_FLAG_HIDDEN);
     }
+    if (ui_Slider1) {
+        lv_slider_set_range(ui_Slider1, 0, 100);
+        lv_slider_set_value(ui_Slider1, 0, LV_ANIM_OFF);
+        lv_obj_clear_flag(ui_Slider1, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (ui_Dropdown1) {
+        lv_obj_add_state(ui_Dropdown1, LV_STATE_DISABLED);
+    }
+
+    s_ent_load_timer = lv_timer_create(entertainment_loading_timer_cb, 40, NULL);
 }
 
 // ─────────────────────────────────────────────
@@ -419,8 +497,8 @@ void ui_events_init(void)
     // 6. 图库：在 ui_galleryScreen 上创建 BMP 显示区域（与 ui_last / ui_last2 翻页配合）
     gallery_init_display(ui_galleryScreen);
 
-    // 7. 视频：每次进入视频屏时自动调用 mplayer（返回主界面时在 ui_event_TextArea6 里 video_stop）
-    lv_obj_add_event_cb(ui_videoScreen, cb_video_screen_loaded, LV_EVENT_SCREEN_LOADED, NULL);
+    // 7. 视频：底部控制条 + 说明；需用户点「播放」再 video_play（避免一进界面就全屏盖住）
+    video_screen_setup_controls();
 
     // 8. 游戏：娱乐屏下拉框选中即启动对应 launch 函数
     lv_obj_add_event_cb(ui_Dropdown1, cb_entertainment_dropdown, LV_EVENT_VALUE_CHANGED, NULL);
@@ -465,6 +543,8 @@ void ui_events_deinit(void)
     if (ui_TextAlarm) {
         controller_alarm_restore_default_style();
     }
+
+    entertainment_cancel_loading_ui();
 
     printf("[DEINIT] 所有设备已关闭\n");
 }

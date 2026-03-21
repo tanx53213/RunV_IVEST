@@ -68,31 +68,38 @@ void ui_loginScreen_screen_init(void)
     lv_obj_set_align(ui_Keyboard1, LV_ALIGN_CENTER);
     lv_obj_add_flag(ui_Keyboard1, LV_OBJ_FLAG_HIDDEN);     /// Flags
 
-    ui_TextArea1 = lv_textarea_create(ui_loginScreen);
-    lv_obj_set_width(ui_TextArea1, 63);
-    lv_obj_set_height(ui_TextArea1, 42);
+    /* 「登录」用标签代替文本框，避免滚动条与输入光标 */
+    ui_TextArea1 = lv_label_create(ui_loginScreen);
+    lv_obj_set_width(ui_TextArea1, LV_SIZE_CONTENT);
+    lv_obj_set_height(ui_TextArea1, LV_SIZE_CONTENT);
     lv_obj_set_x(ui_TextArea1, -108);
     lv_obj_set_y(ui_TextArea1, 5);
     lv_obj_set_align(ui_TextArea1, LV_ALIGN_CENTER);
-    lv_textarea_set_text(ui_TextArea1, "登录");
-    lv_textarea_set_placeholder_text(ui_TextArea1, "Placeholder...");
+    lv_label_set_text(ui_TextArea1, "登录");
+    lv_label_set_recolor(ui_TextArea1, true);
     lv_obj_set_style_text_font(ui_TextArea1, &ui_font_Font2Simple, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(ui_TextArea1, lv_color_hex(0x291010), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_TextArea1, 100, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_color(ui_TextArea1, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_opa(ui_TextArea1, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_add_flag(ui_TextArea1, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_pad_all(ui_TextArea1, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-
-
-    ui_TextArea4 = lv_textarea_create(ui_loginScreen);
-    lv_obj_set_width(ui_TextArea4, 63);
-    lv_obj_set_height(ui_TextArea4, 42);
+    ui_TextArea4 = lv_label_create(ui_loginScreen);
+    lv_obj_set_width(ui_TextArea4, LV_SIZE_CONTENT);
+    lv_obj_set_height(ui_TextArea4, LV_SIZE_CONTENT);
     lv_obj_set_x(ui_TextArea4, 76);
     lv_obj_set_y(ui_TextArea4, 6);
     lv_obj_set_align(ui_TextArea4, LV_ALIGN_CENTER);
-    lv_textarea_set_text(ui_TextArea4, "注册");
-    lv_textarea_set_placeholder_text(ui_TextArea4, "Placeholder...");
+    lv_label_set_text(ui_TextArea4, "注册");
+    lv_label_set_recolor(ui_TextArea4, true);
     lv_obj_set_style_text_font(ui_TextArea4, &ui_font_Font2Simple, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_color(ui_TextArea4, lv_color_hex(0x291010), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_TextArea4, 100, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_color(ui_TextArea4, lv_color_hex(0x000000), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_border_opa(ui_TextArea4, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_add_flag(ui_TextArea4, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_pad_all(ui_TextArea4, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
 
 
 

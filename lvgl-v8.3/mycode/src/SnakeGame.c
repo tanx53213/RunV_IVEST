@@ -11,7 +11,8 @@
 #define SNAKE_MAX_LENGTH 100
 #define GAME_WIDTH 20
 #define GAME_HEIGHT 15
-#define CELL_SIZE 20
+/* 略小于 20，使 800x480 下一屏内完整显示且不易触发父对象滚动 */
+#define CELL_SIZE 18
 
 // 方向枚举
 typedef enum {
@@ -194,7 +195,7 @@ static void snake_update_game(void) {
         g_snake_game.score += 10;
         if (g_snake_game.score_label) {
             char score_str[32];
-            sprintf(score_str, "分数: %d", g_snake_game.score);
+            sprintf(score_str, "分数" LVGL_CN_COLON " %d", g_snake_game.score);
             lv_label_set_text(g_snake_game.score_label, score_str);
         }
         
@@ -329,7 +330,10 @@ static void snake_game_start(void) {
     
     lv_obj_set_size(g_snake_game.game_screen, LV_HOR_RES, LV_VER_RES);
     lv_obj_set_style_bg_color(g_snake_game.game_screen, lv_color_hex(0x111111), 0);
-    
+    /* 防止整屏像「可滑动文本区」一样上下拖动 */
+    lv_obj_clear_flag(g_snake_game.game_screen, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(g_snake_game.game_screen, 0, 0);
+
     // 创建标题
     lv_obj_t *title = lv_label_create(g_snake_game.game_screen);
     lv_label_set_text(title, "贪吃蛇");
@@ -339,7 +343,7 @@ static void snake_game_start(void) {
     
     // 创建分数标签
     g_snake_game.score_label = lv_label_create(g_snake_game.game_screen);
-    lv_label_set_text(g_snake_game.score_label, "分数: 0");
+    lv_label_set_text(g_snake_game.score_label, "分数" LVGL_CN_COLON " 0");
     lv_obj_align(g_snake_game.score_label, LV_ALIGN_TOP_LEFT, 20, 20);
     lv_obj_set_style_text_color(g_snake_game.score_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(g_snake_game.score_label, font ? font : &ui_font_Font2Simple, 0);
@@ -354,56 +358,74 @@ static void snake_game_start(void) {
     // 创建游戏区域（左侧）
     g_snake_game.game_area = lv_obj_create(g_snake_game.game_screen);
     lv_obj_set_size(g_snake_game.game_area, GAME_WIDTH * CELL_SIZE + 4, GAME_HEIGHT * CELL_SIZE + 4);
-    lv_obj_align(g_snake_game.game_area, LV_ALIGN_LEFT_MID, 20, 0);
+    lv_obj_align(g_snake_game.game_area, LV_ALIGN_LEFT_MID, 16, 0);
     lv_obj_set_style_bg_color(g_snake_game.game_area, lv_color_hex(0x222222), 0);
     lv_obj_set_style_border_width(g_snake_game.game_area, 0, 0);
-    
-    // ★★★ 创建触摸控制按钮区域（右侧）★★★
-    int btn_size = 70;
-    int btn_spacing = 10;
-    int control_x = GAME_WIDTH * CELL_SIZE + 60;  // 游戏区域右侧
-    
+    lv_obj_set_style_pad_all(g_snake_game.game_area, 0, 0);
+    lv_obj_clear_flag(g_snake_game.game_area, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_update_layout(g_snake_game.game_screen); /* 确保 get_y/get_height 已生效 */
+
+    // ★★★ 触摸方向键：放在游戏区右侧留白之后，与游戏区垂直居中对齐 ★★★
+    const int btn_size = 64;
+    const int btn_spacing = 10;
+    const int pad_left = 16;
+    const int gap_after_game = 48; /* 游戏区右缘到方向键左缘的间隙 */
+    /* 整体再右移约 3cm，减少挡游戏区：px ≈ cm * LV_DPI_DEF / 2.54，用整数 (cm*DPI*100)/254 */
+    const lv_coord_t dpad_shift_right = (lv_coord_t)((3 * LV_DPI_DEF * 100) / 254);
+    lv_coord_t ga_w = lv_obj_get_width(g_snake_game.game_area);
+    lv_coord_t ga_y = lv_obj_get_y(g_snake_game.game_area);
+    lv_coord_t ga_h = lv_obj_get_height(g_snake_game.game_area);
+    int up_btn_left = pad_left + (int)ga_w + gap_after_game + (int)dpad_shift_right;
+    int mid_y = (int)(ga_y + ga_h / 2 - btn_size / 2);
+    int up_y = mid_y - btn_size - btn_spacing;
+    int down_y = mid_y + btn_size + btn_spacing;
+
     // 上方向按钮
     g_snake_game.btn_up = lv_btn_create(g_snake_game.game_screen);
     lv_obj_set_size(g_snake_game.btn_up, btn_size, btn_size);
-    lv_obj_set_pos(g_snake_game.btn_up, control_x, 150);
+    lv_obj_set_pos(g_snake_game.btn_up, up_btn_left, up_y);
     lv_obj_set_style_bg_color(g_snake_game.btn_up, lv_color_hex(0x0066CC), 0);
     lv_obj_t *label_up = lv_label_create(g_snake_game.btn_up);
-    lv_label_set_text(label_up, LV_SYMBOL_UP);
+    lv_label_set_text(label_up, "上");
     lv_obj_center(label_up);
+    lv_obj_set_style_text_color(label_up, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(label_up, font ? font : &ui_font_Font2Simple, 0);
     lv_obj_add_event_cb(g_snake_game.btn_up, snake_btn_up_cb, LV_EVENT_CLICKED, NULL);
     
     // 左方向按钮
     g_snake_game.btn_left = lv_btn_create(g_snake_game.game_screen);
     lv_obj_set_size(g_snake_game.btn_left, btn_size, btn_size);
-    lv_obj_set_pos(g_snake_game.btn_left, control_x - (btn_size + btn_spacing), 150 + btn_size + btn_spacing);
+    lv_obj_set_pos(g_snake_game.btn_left, up_btn_left - (btn_size + btn_spacing), mid_y);
     lv_obj_set_style_bg_color(g_snake_game.btn_left, lv_color_hex(0x0066CC), 0);
     lv_obj_t *label_left = lv_label_create(g_snake_game.btn_left);
-    lv_label_set_text(label_left, LV_SYMBOL_LEFT);
+    lv_label_set_text(label_left, "左");
     lv_obj_center(label_left);
+    lv_obj_set_style_text_color(label_left, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(label_left, font ? font : &ui_font_Font2Simple, 0);
     lv_obj_add_event_cb(g_snake_game.btn_left, snake_btn_left_cb, LV_EVENT_CLICKED, NULL);
     
     // 右方向按钮
     g_snake_game.btn_right = lv_btn_create(g_snake_game.game_screen);
     lv_obj_set_size(g_snake_game.btn_right, btn_size, btn_size);
-    lv_obj_set_pos(g_snake_game.btn_right, control_x + (btn_size + btn_spacing), 150 + btn_size + btn_spacing);
+    lv_obj_set_pos(g_snake_game.btn_right, up_btn_left + (btn_size + btn_spacing), mid_y);
     lv_obj_set_style_bg_color(g_snake_game.btn_right, lv_color_hex(0x0066CC), 0);
     lv_obj_t *label_right = lv_label_create(g_snake_game.btn_right);
-    lv_label_set_text(label_right, LV_SYMBOL_RIGHT);
+    lv_label_set_text(label_right, "右");
     lv_obj_center(label_right);
+    lv_obj_set_style_text_color(label_right, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(label_right, font ? font : &ui_font_Font2Simple, 0);
     lv_obj_add_event_cb(g_snake_game.btn_right, snake_btn_right_cb, LV_EVENT_CLICKED, NULL);
     
     // 下方向按钮
     g_snake_game.btn_down = lv_btn_create(g_snake_game.game_screen);
     lv_obj_set_size(g_snake_game.btn_down, btn_size, btn_size);
-    lv_obj_set_pos(g_snake_game.btn_down, control_x, 150 + (btn_size + btn_spacing) * 2);
+    lv_obj_set_pos(g_snake_game.btn_down, up_btn_left, down_y);
     lv_obj_set_style_bg_color(g_snake_game.btn_down, lv_color_hex(0x0066CC), 0);
     lv_obj_t *label_down = lv_label_create(g_snake_game.btn_down);
-    lv_label_set_text(label_down, LV_SYMBOL_DOWN);
+    lv_label_set_text(label_down, "下");
     lv_obj_center(label_down);
+    lv_obj_set_style_text_color(label_down, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(label_down, font ? font : &ui_font_Font2Simple, 0);
     lv_obj_add_event_cb(g_snake_game.btn_down, snake_btn_down_cb, LV_EVENT_CLICKED, NULL);
     

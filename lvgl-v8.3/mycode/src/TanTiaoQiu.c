@@ -48,8 +48,8 @@ static void game_timer_cb(lv_timer_t *timer);
 static void create_game_ui(void);
 static void move_paddle(int direction);
 static void ball_back_to_menu(lv_event_t *e);
-// 触摸控制事件处理
-static void paddle_slider_cb(lv_event_t *e);
+// 在游戏区内触摸/拖动移动挡板（替代底部滑块）
+static void game_area_paddle_drag_cb(lv_event_t *e);
 static void ball_btn_pause_cb(lv_event_t *e);
 static void ball_btn_restart_cb(lv_event_t *e);
 
@@ -109,12 +109,12 @@ static void init_game() {
 static void update_game_labels() {
     if (score_label) {
         char buf[32];
-        sprintf(buf, "分数: %d", score);
+        sprintf(buf, "分数" LVGL_CN_COLON " %d", score);
         lv_label_set_text(score_label, buf);
     }
     if (lives_label) {
         char buf[32];
-        sprintf(buf, "生命: %d", lives);
+        sprintf(buf, "生命" LVGL_CN_COLON " %d", lives);
         lv_label_set_text(lives_label, buf);
     }
     if (status_label) {
@@ -170,7 +170,7 @@ static void handle_collision() {
         
         // 更新生命标签
         char buf[32];
-        sprintf(buf, "生命: %d", lives);
+        sprintf(buf, "生命" LVGL_CN_COLON " %d", lives);
         lv_label_set_text(lives_label, buf);
     }
     
@@ -184,7 +184,7 @@ static void handle_collision() {
         
         // 更新分数标签
         char buf[32];
-        sprintf(buf, "分数: %d", score);
+        sprintf(buf, "分数" LVGL_CN_COLON " %d", score);
         lv_label_set_text(score_label, buf);
     }
 }
@@ -226,11 +226,36 @@ static void game_timer_cb(lv_timer_t *timer) {
     update_game();
 }
 
-// 触摸控制事件处理
-static void paddle_slider_cb(lv_event_t *e) {
-    lv_obj_t *slider = lv_event_get_target(e);
-    int value = lv_slider_get_value(slider);
-    paddle_x = value;
+static void game_area_paddle_drag_cb(lv_event_t *e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code != LV_EVENT_PRESSED && code != LV_EVENT_PRESSING) {
+        return;
+    }
+    if (game_over || paused) {
+        return;
+    }
+
+    lv_indev_t *indev = lv_indev_get_act();
+    if (!indev) {
+        return;
+    }
+
+    lv_point_t p;
+    lv_indev_get_point(indev, &p);
+
+    lv_area_t a;
+    lv_obj_get_coords(game_area, &a);
+
+    lv_coord_t rel_x = p.x - a.x1;
+    rel_x -= PADDLE_WIDTH / 2;
+    if (rel_x < 0) {
+        rel_x = 0;
+    }
+    if (rel_x > GAME_WIDTH - PADDLE_WIDTH) {
+        rel_x = GAME_WIDTH - PADDLE_WIDTH;
+    }
+    paddle_x = rel_x;
     draw_game();
 }
 
@@ -266,7 +291,9 @@ static void create_game_ui() {
     game_screen = lv_obj_create(NULL);  // ← 改这里
     lv_obj_set_size(game_screen, LV_HOR_RES, LV_VER_RES);
     lv_obj_set_style_bg_color(game_screen, lv_color_hex(0x111111), 0);
-    
+    lv_obj_clear_flag(game_screen, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(game_screen, 0, 0);
+
     // 创建标题
     lv_obj_t *title = lv_label_create(game_screen);
     lv_label_set_text(title, "弹跳球游戏");
@@ -281,30 +308,37 @@ static void create_game_ui() {
     lv_obj_set_style_bg_color(game_area, lv_color_hex(0x222222), 0);
     lv_obj_set_style_border_width(game_area, 2, 0);
     lv_obj_set_style_border_color(game_area, lv_color_hex(0xFFFFFF), 0);
-    
+    lv_obj_set_style_pad_all(game_area, 0, 0);
+    lv_obj_clear_flag(game_area, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(game_area, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(game_area, game_area_paddle_drag_cb, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(game_area, game_area_paddle_drag_cb, LV_EVENT_PRESSING, NULL);
+
     // 创建球
     ball = lv_obj_create(game_area);
     lv_obj_set_size(ball, BALL_SIZE, BALL_SIZE);
     lv_obj_set_style_bg_color(ball, lv_color_hex(0x00FF00), 0);
     lv_obj_set_style_border_width(ball, 0, 0);
     lv_obj_set_style_radius(ball, BALL_SIZE / 2, 0);
-    
+    lv_obj_clear_flag(ball, LV_OBJ_FLAG_CLICKABLE); /* 触摸穿透到 game_area，统一用场内坐标移挡板 */
+
     // 创建 paddle
     paddle = lv_obj_create(game_area);
     lv_obj_set_size(paddle, PADDLE_WIDTH, PADDLE_HEIGHT);
     lv_obj_set_style_bg_color(paddle, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_border_width(paddle, 0, 0);
+    lv_obj_clear_flag(paddle, LV_OBJ_FLAG_CLICKABLE);
     
     // 创建分数标签
     score_label = lv_label_create(game_screen);
-    lv_label_set_text(score_label, "分数: 0");
+    lv_label_set_text(score_label, "分数" LVGL_CN_COLON " 0");
     lv_obj_align(score_label, LV_ALIGN_TOP_LEFT, 20, 20);
     lv_obj_set_style_text_color(score_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(score_label, font ? font : &ui_font_Font2Simple, 0);
     
     // 创建生命标签
     lives_label = lv_label_create(game_screen);
-    lv_label_set_text(lives_label, "生命: 3");
+    lv_label_set_text(lives_label, "生命" LVGL_CN_COLON " 3");
     lv_obj_align(lives_label, LV_ALIGN_TOP_RIGHT, -20, 20);
     lv_obj_set_style_text_color(lives_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(lives_label, font ? font : &ui_font_Font2Simple, 0);
@@ -312,27 +346,10 @@ static void create_game_ui() {
     // 创建状态标签
     status_label = lv_label_create(game_screen);
     lv_label_set_text(status_label, "游戏进行中");
-    lv_obj_align(status_label, LV_ALIGN_BOTTOM_MID, 0, -100);
+    lv_obj_align(status_label, LV_ALIGN_BOTTOM_MID, 0, -55);
     lv_obj_set_style_text_color(status_label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_text_font(status_label, font ? font : &ui_font_Font2Simple, 0);
-    
-    // ★★★ 创建触摸控制滑块（控制挡板位置）★★★
-    lv_obj_t *paddle_slider = lv_slider_create(game_screen);
-    lv_obj_set_size(paddle_slider, GAME_WIDTH, 30);
-    lv_obj_align(paddle_slider, LV_ALIGN_BOTTOM_MID, 0, -60);
-    lv_slider_set_range(paddle_slider, 0, GAME_WIDTH - PADDLE_WIDTH);
-    lv_slider_set_value(paddle_slider, paddle_x, LV_ANIM_OFF);
-    lv_obj_set_style_bg_color(paddle_slider, lv_color_hex(0x0066CC), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(paddle_slider, lv_color_hex(0x00CC66), LV_PART_INDICATOR);
-    lv_obj_add_event_cb(paddle_slider, paddle_slider_cb, LV_EVENT_VALUE_CHANGED, NULL);
-    
-    // 滑块标签
-    lv_obj_t *slider_label = lv_label_create(game_screen);
-    lv_label_set_text(slider_label, "滑动控制挡板");
-    lv_obj_align(slider_label, LV_ALIGN_BOTTOM_MID, 0, -35);
-    lv_obj_set_style_text_color(slider_label, lv_color_hex(0xFFFFFF), 0);
-    lv_obj_set_style_text_font(slider_label, font ? font : &ui_font_Font2Simple, 0);
-    
+
     // 暂停/继续按钮
     lv_obj_t *btn_pause = lv_btn_create(game_screen);
     lv_obj_set_size(btn_pause, 80, 40);

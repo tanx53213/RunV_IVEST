@@ -89,7 +89,8 @@ void status_bar_manager_update_time(status_bar_manager_t *manager) {
     time_info = localtime(&now);
     
     // 格式化时间字符串
-    strftime(time_str, sizeof(time_str), "%Y年%m月%d日 %H:%M:%S", time_info);
+    /* 不用半角冒号，避免与游戏界面相同：Font2Simple 等下 ':' 可能不显示 */
+    strftime(time_str, sizeof(time_str), "%Y年%m月%d日 %H时%M分%S秒", time_info);
     
     // 更新时间标签
     lv_label_set_text(manager->time_label, time_str);
