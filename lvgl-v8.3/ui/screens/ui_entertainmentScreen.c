@@ -4,101 +4,9 @@
 // Project name: SquareLine_Project
 
 #include "../ui.h"
-#include "../../mycode/include/entertainment.h"
-#include <stdlib.h>
-#include <string.h>
-#include <stdio.h>
-
-
-
-// ★★★ 添加下拉菜单事件回调函数 ★★★
-// 用于延迟启动游戏的结构体
-typedef struct {
-    char game_name[64];
-} game_launch_data_t;
-
-// 延迟启动游戏的定时器回调
-static void delayed_game_launch_cb(lv_timer_t *timer) {
-    // LVGL 8.3 中直接通过 timer->user_data 访问用户数据
-    game_launch_data_t *data = (game_launch_data_t *)timer->user_data;
-    if (data) {
-        printf("延迟启动游戏: %s\n", data->game_name);
-        entertainment_launch(data->game_name);
-        free(data);
-    }
-    // 注意：由于设置了 repeat_count = 1，定时器会自动删除，不需要手动删除
-    // 但如果定时器仍然存在，手动删除也是安全的
-    if (timer) {
-        lv_timer_del(timer);
-    }
-}
-
-static void ui_event_Dropdown1_handler(lv_event_t *e) {
-    lv_event_code_t code = lv_event_get_code(e);
-    lv_obj_t *dropdown = lv_event_get_target(e);
-    
-    // 当下拉菜单选项被选中时触发
-    if (code == LV_EVENT_VALUE_CHANGED) {
-        // 获取选中的游戏索引
-        uint16_t selected_idx = lv_dropdown_get_selected(dropdown);
-        
-        // 根据索引获取游戏名称（避免换行符问题）
-        const char *game_name = NULL;
-        switch(selected_idx) {
-            case 0: game_name = "贪吃蛇"; break;
-            case 1: game_name = "俄罗斯方块"; break;
-            case 2: game_name = "弹跳球"; break;
-            case 3: game_name = "五子棋"; break;
-            default: 
-                printf("无效的游戏索引: %d\n", selected_idx);
-                return;
-        }
-        
-        printf("选中游戏: %s (索引: %d)\n", game_name, selected_idx);
-        
-        // 更新提示标签
-        if (ui_Label6) {
-            lv_label_set_text_fmt(ui_Label6, "正在启动 %s...", game_name);
-        }
-        
-        // 显示加载动画
-        if (ui_Slider1) {
-            lv_slider_set_value(ui_Slider1, 0, LV_ANIM_OFF);
-            
-            // 创建进度条动画
-            lv_anim_t a;
-            lv_anim_init(&a);
-            lv_anim_set_var(&a, ui_Slider1);
-            lv_anim_set_values(&a, 0, 100);
-            lv_anim_set_time(&a, 500);  // 500ms 动画时间
-            lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_slider_set_value);
-            lv_anim_start(&a);
-        }
-        
-        // 使用定时器延迟启动游戏，让UI有时间更新和动画完成
-        // 分配内存存储游戏名称
-        game_launch_data_t *launch_data = (game_launch_data_t *)malloc(sizeof(game_launch_data_t));
-        if (launch_data) {
-            strncpy(launch_data->game_name, game_name, sizeof(launch_data->game_name) - 1);
-            launch_data->game_name[sizeof(launch_data->game_name) - 1] = '\0';
-            
-            // 创建延迟定时器（600ms后启动，给动画时间完成）
-            lv_timer_t *timer = lv_timer_create(delayed_game_launch_cb, 600, launch_data);
-            lv_timer_set_repeat_count(timer, 1);  // 只执行一次
-        } else {
-            printf("错误: 无法分配内存启动游戏\n");
-            if (ui_Label6) {
-                lv_label_set_text(ui_Label6, "启动失败: 内存不足");
-            }
-        }
-    }
-}
 
 void ui_entertainmentScreen_screen_init(void)
 {
-    // ★★★ 确保娱乐模块已初始化 ★★★
-    entertainment_init();
-    
     ui_entertainmentScreen = lv_obj_create(NULL);
     lv_obj_clear_flag(ui_entertainmentScreen, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
     lv_obj_set_style_bg_img_src(ui_entertainmentScreen, &ui_img_1_png, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -138,10 +46,7 @@ void ui_entertainmentScreen_screen_init(void)
     lv_obj_set_style_text_font(lv_dropdown_get_list(ui_Dropdown1), &ui_font_Font2Simple,
                                LV_PART_SELECTED | LV_STATE_DEFAULT);
 
-     // ★★★ 添加下拉菜单事件回调 - 这是最关键的一行！★★★
-     lv_obj_add_event_cb(ui_Dropdown1, ui_event_Dropdown1_handler, LV_EVENT_VALUE_CHANGED, NULL);
-
-                               ui_Slider1 = lv_slider_create(ui_entertainmentScreen);
+    ui_Slider1 = lv_slider_create(ui_entertainmentScreen);
     lv_slider_set_value(ui_Slider1, 0, LV_ANIM_OFF);
     if(lv_slider_get_mode(ui_Slider1) == LV_SLIDER_MODE_RANGE) lv_slider_set_left_value(ui_Slider1, 0, LV_ANIM_OFF);
     lv_obj_set_width(ui_Slider1, 393);
@@ -157,7 +62,7 @@ void ui_entertainmentScreen_screen_init(void)
     lv_obj_set_x(ui_Label6, 26);
     lv_obj_set_y(ui_Label6, 104);
     lv_obj_set_align(ui_Label6, LV_ALIGN_CENTER);
-    lv_label_set_text(ui_Label6, "请选择游戏");
+    lv_label_set_text(ui_Label6, "游戏加载中");
     lv_obj_set_style_text_color(ui_Label6, lv_color_hex(0xBD5DC2), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_opa(ui_Label6, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_text_font(ui_Label6, &ui_font_Font2Simple, LV_PART_MAIN | LV_STATE_DEFAULT);

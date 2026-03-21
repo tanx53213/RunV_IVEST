@@ -4,7 +4,6 @@
 // Project name: SquareLine_Project
 
 #include "../ui.h"
-#include "../../mycode/include/gallery.h"
 
 void ui_galleryScreen_screen_init(void)
 {
@@ -68,8 +67,5 @@ void ui_galleryScreen_screen_init(void)
     lv_obj_add_event_cb(ui_TextArea8, ui_event_TextArea8, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_last, ui_event_last, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_last2, ui_event_last2, LV_EVENT_ALL, NULL);
-
-    // 初始化图库显示（创建Canvas等）
-    gallery_init_display(ui_galleryScreen);
 
 }

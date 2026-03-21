@@ -1,6 +1,8 @@
 #include "lvgl/lvgl.h"
 #include "lv_drivers/display/fbdev.h"
 #include "lv_drivers/indev/evdev.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <pthread.h>
 #include <time.h>
@@ -10,7 +12,7 @@
 
 #include "mycode/include/test.h"
 #include "mycode/include/auth.h"
-#include "mycode/include/audio.h"
+#include "mycode/include/controller.h"
 #include "mycode/include/video.h"
 #include "mycode/include/entertainment.h"
 #include "mycode/include/gallery.h"
@@ -71,20 +73,36 @@ int main(void)
     disp_drv.ver_res  = 480;//设置显示驱动的垂直分辨率
     lv_disp_drv_register(&disp_drv);//注册显示驱动
 
-    evdev_init();//初始化Linux evdev输入设备驱动
+    evdev_init();//初始化 Linux evdev（默认设备见 lv_drv_conf.h 里 EVDEV_NAME，常为 /dev/input/event0）
+    /* 若触摸屏不是 event0，可在板子上运行前指定： export LV_EVDEV=/dev/input/event1 */
+    {
+        const char *ev = getenv("LV_EVDEV");
+        if (ev && ev[0]) {
+            if (!evdev_set_file((char *)ev))
+                fprintf(stderr, "[INDEV] 警告: 无法打开 LV_EVDEV=%s，仍使用 evdev_init 默认设备\n", ev);
+            else
+                printf("[INDEV] 使用触摸/指针设备: %s\n", ev);
+        }
+    }
+    if (!evdev_is_open()) {
+        fprintf(stderr,
+                "[INDEV] 致命: 未能打开 evdev 设备（默认见 lv_drv_conf.h 的 EVDEV_NAME）。"
+                "触摸将无效。请确认节点存在、有读权限，或 export LV_EVDEV=/dev/input/eventX 后重试。\n");
+    } else {
+        printf("[INDEV] evdev 已打开；若光标仍不动，多半是 event0 不是触摸屏，请用 evtest 核对 ABS_X/ABS_Y。\n");
+    }
+
     static lv_indev_drv_t indev_drv_1;//创建一个用于LittlevGL输入设备驱动的描述符
     lv_indev_drv_init(&indev_drv_1); //初始化输入设备驱动描述符
     indev_drv_1.type = LV_INDEV_TYPE_POINTER;//设置输入设备驱动类型为指针类型
+    indev_drv_1.disp = lv_disp_get_default(); /* 与 framebuffer 显示关联，供坐标映射 */
 
     //设置输入设备驱动的读取回调函数为evdev_read
     indev_drv_1.read_cb      = evdev_read;
     lv_indev_t * mouse_indev = lv_indev_drv_register(&indev_drv_1);//注册输入设备驱动并返回输入设备对象指针
-
-
-    LV_IMG_DECLARE(mouse_cursor_icon);//声明鼠标光标图标图像源
-    lv_obj_t * cursor_obj = lv_img_create(lv_scr_act()); //创建一个用于LittlevGL鼠标光标图像对象
-    lv_img_set_src(cursor_obj, &mouse_cursor_icon);     //将鼠标光标图标图像源设置为mouse_cursor_icon
-    lv_indev_set_cursor(mouse_indev, cursor_obj);       //将鼠标光标图像对象与输入设备驱动关联
+    if (mouse_indev == NULL) {
+        fprintf(stderr, "[INDEV] lv_indev_drv_register 失败（无 display？），指针输入不可用。\n");
+    }
 
  //附加my_code于此
     // 初始化系统模块
@@ -100,9 +118,6 @@ int main(void)
  printf("[INIT] auth_init()...\n");
  auth_init();
  
- printf("[INIT] audio_init()...\n");
- audio_init();
- 
  printf("[INIT] video_init()...\n");
  video_init();
  
@@ -113,7 +128,21 @@ int main(void)
  gallery_init();
  
  printf("[INIT] ui_init()...\n");
- ui_init();  // 这里会初始化所有UI屏幕，包括娱乐屏幕
+ ui_init();  // 内部会 lv_disp_load_scr(login)，换掉启动时的默认屏
+
+    /* 鼠标/触摸光标：必须在 ui_init() 之后创建。
+     * 若在 ui_init 前用 lv_scr_act() 创建，对象挂在「旧默认屏」上，load_scr 后该屏不再显示，
+     * 光标会看不见或表现像「没载入」；坐标仍由 evdev_read 决定，与图片是否链接进程序无关
+     * （mouse_cursor_icon 在 mouse_cursor_icon.c 里静态编译进 demo，不是运行时读文件）。 */
+    LV_IMG_DECLARE(mouse_cursor_icon);
+    lv_obj_t * cursor_obj = lv_img_create(lv_layer_top());
+    lv_obj_clear_flag(cursor_obj, LV_OBJ_FLAG_SCROLLABLE);
+    lv_img_set_src(cursor_obj, &mouse_cursor_icon);
+    if (mouse_indev)
+        lv_indev_set_cursor(mouse_indev, cursor_obj);
+
+ printf("[INIT] ui_events_init()...\n");
+ ui_events_init();  // 这里注册 controllerScreen 的 LED/蜂鸣器/温湿度逻辑
  
  printf("\n========================================\n");
  printf("所有模块初始化完成!\n");

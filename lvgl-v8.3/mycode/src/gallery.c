@@ -364,6 +364,16 @@ static void exit_button_cb(lv_event_t *event) {
 
 // 初始化图库显示（在ui_galleryScreen上）
 void gallery_init_display(lv_obj_t *screen) {
+    static int s_inited;
+    if (!screen) {
+        return;
+    }
+    /* ui_init 后只挂载一次，避免重复创建容器 */
+    if (s_inited) {
+        return;
+    }
+    s_inited = 1;
+
     // 使用传入的screen作为gallery_screen
     gallery_screen = screen;
     

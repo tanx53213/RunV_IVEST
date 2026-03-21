@@ -101,6 +101,12 @@ bool evdev_set_file(char* dev_name)
 
      return true;
 }
+
+bool evdev_is_open(void)
+{
+    return evdev_fd >= 0;
+}
+
 /**
  * Get the current position and state of the evdev
  * @param data store the evdev data here

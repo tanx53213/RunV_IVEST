@@ -5,6 +5,8 @@
 
 #include "ui.h"
 #include "ui_helpers.h"
+#include "controller.h"
+#include "video.h"
 
 ///////////////////// VARIABLES ////////////////////
 
@@ -43,11 +45,23 @@ lv_obj_t * ui_Label2;
 lv_obj_t * ui_Label3;
 
 
-// SCREEN: ui_musicScreen
-void ui_musicScreen_screen_init(void);
-lv_obj_t * ui_musicScreen;
+// SCREEN: ui_controllerScreen
+void ui_controllerScreen_screen_init(void);
+lv_obj_t * ui_controllerScreen;
 void ui_event_TextArea5(lv_event_t * e);
 lv_obj_t * ui_TextArea5;
+lv_obj_t * ui_TextAlarm;
+lv_obj_t * ui_Button1;
+lv_obj_t * ui_SwitchAlarm;
+lv_obj_t * ui_LabelOfflingt;
+lv_obj_t * ui_LabelTemperature;
+lv_obj_t * ui_LabelHumidity;
+lv_obj_t * ui_Button2;
+lv_obj_t * ui_LabelOnlight;
+lv_obj_t * ui_Label10;
+lv_obj_t * ui_Image2;
+lv_obj_t * ui_NumberTemperature;
+lv_obj_t * ui_NumberHumidity;
 
 
 // SCREEN: ui_videoScreen
@@ -98,6 +112,8 @@ lv_obj_t * ui_Label4;
 lv_obj_t * ui_Label5;
 lv_obj_t * ui____initial_actions0;
 const lv_img_dsc_t * ui_imgset_[2] = {&ui_img_1_png, &ui_img_4_png};
+const lv_img_dsc_t * ui_imgset_2016342560[1] = {&ui_img_505361653};
+const lv_img_dsc_t * ui_imgset_112026896[1] = {&ui_img_761463273};
 
 ///////////////////// TEST LVGL SETTINGS ////////////////////
 #if LV_COLOR_DEPTH != 32
@@ -175,7 +191,7 @@ void ui_event_ComeToMainScreen2(lv_event_t * e)
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * target = lv_event_get_target(e);
     if(event_code == LV_EVENT_PRESSED) {
-        _ui_screen_change(&ui_musicScreen, LV_SCR_LOAD_ANIM_FADE_ON, 500, 0, &ui_musicScreen_screen_init);
+        _ui_screen_change(&ui_controllerScreen, LV_SCR_LOAD_ANIM_FADE_ON, 500, 0, &ui_controllerScreen_screen_init);
     }
 }
 void ui_event_ComeToMainScreen3(lv_event_t * e)
@@ -207,6 +223,8 @@ void ui_event_TextArea5(lv_event_t * e)
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * target = lv_event_get_target(e);
     if(event_code == LV_EVENT_CLICKED) {
+        // 返回主界面前：先关闭蜂鸣器警报，并恢复“警报”默认样式
+        controller_alarm_off();
         _ui_screen_change(&ui_mainScreen, LV_SCR_LOAD_ANIM_FADE_ON, 500, 0, &ui_mainScreen_screen_init);
     }
 }
@@ -215,8 +233,7 @@ void ui_event_TextArea6(lv_event_t * e)
     lv_event_code_t event_code = lv_event_get_code(e);
     lv_obj_t * target = lv_event_get_target(e);
     if(event_code == LV_EVENT_CLICKED) {
-        // 停止视频播放
-        video_stop();
+        video_stop(); /* 离开视频界面前结束 mplayer，避免占住 fb */
         _ui_screen_change(&ui_mainScreen, LV_SCR_LOAD_ANIM_FADE_ON, 500, 0, &ui_mainScreen_screen_init);
     }
 }
@@ -323,7 +340,7 @@ void ui_init(void)
     lv_disp_set_theme(dispp, theme);
     ui_loginScreen_screen_init();
     ui_mainScreen_screen_init();
-    ui_musicScreen_screen_init();
+    ui_controllerScreen_screen_init();
     ui_videoScreen_screen_init();
     ui_entertainmentScreen_screen_init();
     ui_registerScreen_screen_init();

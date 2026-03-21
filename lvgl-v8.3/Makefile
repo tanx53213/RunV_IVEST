@@ -63,6 +63,8 @@ CSRCS += $(LVGL_DIR)/lvgl/src/font/lv_font.c
 CSRCS += $(LVGL_DIR)/lvgl/src/font/lv_font_fmt_txt.c
 CSRCS += $(LVGL_DIR)/lvgl/src/font/lv_font_loader.c
 CSRCS += $(LVGL_DIR)/lvgl/src/font/lv_font_montserrat_14.c
+# ui_controllerScreen 等界面使用 &lv_font_montserrat_18
+CSRCS += $(LVGL_DIR)/lvgl/src/font/lv_font_montserrat_18.c
 CSRCS += $(LVGL_DIR)/lvgl/src/font/lv_font_simsun_16_cjk.c
 
 # 其他核心文件

@@ -447,14 +447,17 @@
 #endif
 
 #if USE_EVDEV || USE_BSD_EVDEV
-#  define EVDEV_NAME   "/dev/input/event0"        /*You can use the "evtest" Linux tool to get the list of devices and test them*/
-#  define EVDEV_SWAP_AXES         0               /*Swap the x and y axes of the touchscreen*/
+/* 触摸线性校准：当前按满量程 1024 x 600 映射到 main.c 的 800 x 480。
+ *  - 若「左上准、右下越来越偏」，用 evtest 看右下角 ABS 峰值，把 HOR_MAX/VER_MAX 改成实测。
+ *  - 横竖颠倒试 EVDEV_SWAP_AXES 1。 */
+#  define EVDEV_NAME   "/dev/input/event0"
+#  define EVDEV_SWAP_AXES         0
 
-#  define EVDEV_CALIBRATE         1               /*Scale and offset the touchscreen coordinates by using maximum and minimum values for each axis*/
+#  define EVDEV_CALIBRATE         1
 
 #  if EVDEV_CALIBRATE
-#    define EVDEV_HOR_MIN         0               /*to invert axis swap EVDEV_XXX_MIN by EVDEV_XXX_MAX*/
-#    define EVDEV_HOR_MAX      1024               /*"evtest" Linux tool can help to get the correct calibraion values>*/
+#    define EVDEV_HOR_MIN         0
+#    define EVDEV_HOR_MAX      1024
 #    define EVDEV_VER_MIN         0
 #    define EVDEV_VER_MAX       600
 #  endif  /*EVDEV_CALIBRATE*/

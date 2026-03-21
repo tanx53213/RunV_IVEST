@@ -13,8 +13,8 @@
 #include "ui/ui.h"  // ★ 添加这个头文件
 // FIFO路径（使用 /tmp 避免权限问题）
 #define FIFO_PATH "/tmp/movie_fifo"
-// 默认视频路径请根据实际路径调整为绝对路径
-#define DEFAULT_VIDEO_PATH "/mnt/hgfs/GZFX2601/Runv_IVEST/lvgl-v8.3/mycode/data/video/TheBestResult.avi"
+/* 板子上请在运行目录下放好文件，或 export VIDEO_PATH=/path/to/file.avi */
+#define DEFAULT_VIDEO_PATH "./mycode/data/video/TheBestResult.avi"
 
 // 视频播放状态
 static video_state_t playback_state = VIDEO_STATE_STOPPED;
@@ -150,7 +150,10 @@ void video_init(void) {
 
 // 播放视频
 void video_play(const char *filename, lv_obj_t *container, video_callback_t callback) {
-    if (!filename || strlen(filename) == 0) {
+    const char *env_path = getenv("VIDEO_PATH");
+    if (env_path && env_path[0]) {
+        filename = env_path;
+    } else if (!filename || strlen(filename) == 0) {
         filename = DEFAULT_VIDEO_PATH;
     }
     

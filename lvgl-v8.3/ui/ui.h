@@ -47,11 +47,23 @@ void ui_event_TextArea3(lv_event_t * e);
 extern lv_obj_t * ui_TextArea3;
 extern lv_obj_t * ui_Label2;
 extern lv_obj_t * ui_Label3;
-// SCREEN: ui_musicScreen
-void ui_musicScreen_screen_init(void);
-extern lv_obj_t * ui_musicScreen;
+// SCREEN: ui_controllerScreen
+void ui_controllerScreen_screen_init(void);
+extern lv_obj_t * ui_controllerScreen;
 void ui_event_TextArea5(lv_event_t * e);
 extern lv_obj_t * ui_TextArea5;
+extern lv_obj_t * ui_TextAlarm;
+extern lv_obj_t * ui_Button1;
+extern lv_obj_t * ui_SwitchAlarm;
+extern lv_obj_t * ui_LabelOfflingt;
+extern lv_obj_t * ui_LabelTemperature;
+extern lv_obj_t * ui_LabelHumidity;
+extern lv_obj_t * ui_Button2;
+extern lv_obj_t * ui_LabelOnlight;
+extern lv_obj_t * ui_Label10;
+extern lv_obj_t * ui_Image2;
+extern lv_obj_t * ui_NumberTemperature;
+extern lv_obj_t * ui_NumberHumidity;
 // SCREEN: ui_videoScreen
 void ui_videoScreen_screen_init(void);
 extern lv_obj_t * ui_videoScreen;
@@ -98,15 +110,18 @@ extern lv_obj_t * ui____initial_actions0;
 LV_IMG_DECLARE(ui_img_runv0_ui_png);    // assets/runV0_ui.png
 LV_IMG_DECLARE(ui_img_4_png);    // assets/4.png
 LV_IMG_DECLARE(ui_img_1940007592);    // assets/视频.png
-LV_IMG_DECLARE(ui_img_1428296745);    // assets/音频.png
+LV_IMG_DECLARE(ui_img_102226718);    // assets/检测器.png
 LV_IMG_DECLARE(ui_img_2089561184);    // assets/娱乐.png
 LV_IMG_DECLARE(ui_img_1517218513);    // assets/相册.png
 LV_IMG_DECLARE(ui_img_1_png);    // assets/1.png
+LV_IMG_DECLARE(ui_img_505361653);    // assets/控制器背景800480.png
+LV_IMG_DECLARE(ui_img_761463273);    // assets/摄氏度20_20.png
 
 
 
 LV_FONT_DECLARE(ui_font_Font1);
 LV_FONT_DECLARE(ui_font_Font2Simple);
+LV_FONT_DECLARE(ui_font_Font25addSign);
 
 
 

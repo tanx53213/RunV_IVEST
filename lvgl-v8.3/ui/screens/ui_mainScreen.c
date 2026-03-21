@@ -4,87 +4,6 @@
 // Project name: SquareLine_Project
 
 #include "../ui.h"
-#include "../../mycode/include/font_manager.h"
-#include <stdio.h>
-#include <time.h>
-#include <string.h>
-
-// 线程安全的时间获取函数
-static struct tm *safe_localtime(time_t *t, struct tm *result) {
-    if (!t || !result) {
-        return NULL;
-    }
-    
-    // 尝试使用 localtime_r（POSIX 标准，线程安全）
-    #if defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 200809L
-        return localtime_r(t, result);
-    #elif defined(_GNU_SOURCE) || defined(__USE_POSIX)
-        return localtime_r(t, result);
-    #else
-        // 如果系统不支持 localtime_r，使用 localtime（注意：不是线程安全的）
-        // 但在初始化阶段应该是安全的
-        struct tm *tmp = localtime(t);
-        if (tmp) {
-            *result = *tmp;  // 复制到结果缓冲区
-            return result;
-        }
-        return NULL;
-    #endif
-}
-
-// ui_Label2 和 ui_Label3 已在 ui.h 中声明为 extern
-
-// 定时器回调：更新时间显示
-static void time_update_timer_cb(lv_timer_t *timer) {
-    if (!ui_Label2) return;
-    
-    time_t now = time(NULL);
-    if (now == (time_t)-1) return;  // 检查time()是否失败
-    
-    // 使用线程安全的时间获取函数
-    struct tm tm_buf;
-    struct tm *tm_info = safe_localtime(&now, &tm_buf);
-    if (!tm_info) return;  // 检查是否失败
-    
-    char time_str[64];
-    snprintf(time_str, sizeof(time_str), "%d年%d月%d日%02d:%02d:%02d",
-             tm_info->tm_year + 1900,
-             tm_info->tm_mon + 1,
-             tm_info->tm_mday,
-             tm_info->tm_hour,
-             tm_info->tm_min,
-             tm_info->tm_sec);
-    
-    lv_label_set_text(ui_Label2, time_str);
-}
-
-// 定时器回调：更新天气显示（示例：可以根据实际需求从API获取）
-static void weather_update_timer_cb(lv_timer_t *timer) {
-    if (!ui_Label3) return;
-    
-    // 这里可以替换为实际的天气API调用
-    // 示例：根据时间模拟天气
-    time_t now = time(NULL);
-    if (now == (time_t)-1) return;  // 检查time()是否失败
-    
-    // 使用线程安全的时间获取函数
-    struct tm tm_buf;
-    struct tm *tm_info = safe_localtime(&now, &tm_buf);
-    if (!tm_info) return;  // 检查是否失败
-    
-    int hour = tm_info->tm_hour;
-    
-    const char *weather;
-    if (hour >= 6 && hour < 18) {
-        weather = "晴";
-    } else if (hour >= 18 && hour < 20) {
-        weather = "多云";
-    } else {
-        weather = "晴";
-    }
-    
-    lv_label_set_text(ui_Label3, weather);
-}
 
 void ui_mainScreen_screen_init(void)
 {
@@ -112,7 +31,7 @@ void ui_mainScreen_screen_init(void)
     lv_obj_set_align(ui_ComeToMainScreen2, LV_ALIGN_CENTER);
     lv_obj_add_flag(ui_ComeToMainScreen2, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
     lv_obj_clear_flag(ui_ComeToMainScreen2, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
-    lv_obj_set_style_bg_img_src(ui_ComeToMainScreen2, &ui_img_1428296745, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_img_src(ui_ComeToMainScreen2, &ui_img_102226718, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_img_recolor(ui_ComeToMainScreen2, lv_color_hex(0xDFDFEE), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_img_recolor_opa(ui_ComeToMainScreen2, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
 
@@ -156,118 +75,23 @@ void ui_mainScreen_screen_init(void)
 
 
 
-    // 获取中文字体（安全获取，可能为NULL）
-    // 注意：字体应该在 entertainment_init() 中已经初始化
-    lv_font_t *font = NULL;
-    lv_style_t *font_style = NULL;
-    
-    // 安全地获取字体（函数已在font_manager.h中声明）
-    font = get_font();
-    font_style = get_font_style();
-    
-    // 调试信息
-    printf("[MainScreen] Initializing main screen, font=%p, font_style=%p\n", font, font_style);
-    
     ui_Label2 = lv_label_create(ui_mainScreen);
-    if (!ui_Label2) {
-        printf("[MainScreen] Failed to create ui_Label2\n");
-        return;
-    }
     lv_obj_set_width(ui_Label2, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_Label2, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_x(ui_Label2, -262);
     lv_obj_set_y(ui_Label2, -215);
     lv_obj_set_align(ui_Label2, LV_ALIGN_CENTER);
-    
-    // 初始化时间显示（添加错误检查，使用线程安全的localtime_r）
-    time_t now = time(NULL);
-    if (now != (time_t)-1) {
-        struct tm tm_buf;
-        struct tm *tm_info = safe_localtime(&now, &tm_buf);
-        if (tm_info) {
-            char time_str[64];
-            snprintf(time_str, sizeof(time_str), "%d年%d月%d日%02d:%02d:%02d",
-                     tm_info->tm_year + 1900,
-                     tm_info->tm_mon + 1,
-                     tm_info->tm_mday,
-                     tm_info->tm_hour,
-                     tm_info->tm_min,
-                     tm_info->tm_sec);
-            lv_label_set_text(ui_Label2, time_str);
-        } else {
-            lv_label_set_text(ui_Label2, "2026年1月30日15:06:46");
-        }
-    } else {
-        lv_label_set_text(ui_Label2, "2026年1月30日15:06:46");
-    }
-    
-    // 设置字体（安全设置）
-    // 重要：如果 font 为 NULL，说明字体初始化失败
-    // 此时 font_style 虽然不为 NULL，但其中的字体也是 NULL，使用会导致段错误
-    // 因此，如果 font 为 NULL，直接使用默认字体，不要使用 font_style
-    if (font) {  // 检查字体指针有效性
-        lv_obj_set_style_text_font(ui_Label2, font, LV_PART_MAIN | LV_STATE_DEFAULT);
-        printf("[MainScreen] Using custom font for Label2\n");
-    } else {
-        // 字体初始化失败，使用默认字体
-        lv_obj_set_style_text_font(ui_Label2, &ui_font_Font2Simple, LV_PART_MAIN | LV_STATE_DEFAULT);
-        printf("[MainScreen] Using default font for Label2 (custom font not available)\n");
-    }
-    lv_obj_set_style_text_color(ui_Label2, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_label_set_text(ui_Label2, "2026年1月30日15:06:46");
+    lv_obj_set_style_text_font(ui_Label2, &ui_font_Font2Simple, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_Label3 = lv_label_create(ui_mainScreen);
-    if (!ui_Label3) {
-        printf("[MainScreen] Failed to create ui_Label3\n");
-        return;
-    }
-    
     lv_obj_set_width(ui_Label3, LV_SIZE_CONTENT);   /// 1
     lv_obj_set_height(ui_Label3, LV_SIZE_CONTENT);    /// 1
     lv_obj_set_x(ui_Label3, -362);
     lv_obj_set_y(ui_Label3, -216);
     lv_obj_set_align(ui_Label3, LV_ALIGN_CENTER);
-    
-    // 初始化天气显示（添加错误检查，使用线程安全的localtime_r）
-    if (now != (time_t)-1) {
-        struct tm tm_buf;
-        struct tm *tm_info = safe_localtime(&now, &tm_buf);
-        if (tm_info) {
-            int hour = tm_info->tm_hour;
-            const char *weather = (hour >= 6 && hour < 18) ? "晴" : "晴";
-            lv_label_set_text(ui_Label3, weather);
-        } else {
-            lv_label_set_text(ui_Label3, "晴");
-        }
-    } else {
-        lv_label_set_text(ui_Label3, "晴");
-    }
-    
-    // 设置字体（安全设置）
-    // 重要：如果 font 为 NULL，说明字体初始化失败
-    // 此时 font_style 虽然不为 NULL，但其中的字体也是 NULL，使用会导致段错误
-    // 因此，如果 font 为 NULL，直接使用默认字体，不要使用 font_style
-    if (font) {  // 检查字体指针有效性
-        lv_obj_set_style_text_font(ui_Label3, font, LV_PART_MAIN | LV_STATE_DEFAULT);
-        printf("[MainScreen] Using custom font for Label3\n");
-    } else {
-        // 字体初始化失败，使用默认字体
-        lv_obj_set_style_text_font(ui_Label3, &ui_font_Font2Simple, LV_PART_MAIN | LV_STATE_DEFAULT);
-        printf("[MainScreen] Using default font for Label3 (custom font not available)\n");
-    }
-    lv_obj_set_style_text_color(ui_Label3, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    
-    // 创建定时器更新时间（每秒更新一次）- 延迟创建，确保标签已初始化
-    // 注意：定时器会在标签创建后立即创建，但第一次调用会在1秒后
-    lv_timer_t *time_timer = lv_timer_create(time_update_timer_cb, 1000, NULL);
-    if (time_timer) {
-        lv_timer_set_repeat_count(time_timer, -1);  // 无限重复
-    }
-    
-    // 创建定时器更新天气（每5分钟更新一次）
-    lv_timer_t *weather_timer = lv_timer_create(weather_update_timer_cb, 300000, NULL);
-    if (weather_timer) {
-        lv_timer_set_repeat_count(weather_timer, -1);  // 无限重复
-    }
+    lv_label_set_text(ui_Label3, "晴");
+    lv_obj_set_style_text_font(ui_Label3, &ui_font_Font2Simple, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     lv_obj_add_event_cb(ui_ComeToMainScreen, ui_event_ComeToMainScreen, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_ComeToMainScreen2, ui_event_ComeToMainScreen2, LV_EVENT_ALL, NULL);

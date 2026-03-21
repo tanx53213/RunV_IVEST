@@ -46,6 +46,10 @@ extern "C" {
  */
 void evdev_init(void);
 /**
+ * @return true if evdev device file is open and readable
+ */
+bool evdev_is_open(void);
+/**
  * reconfigure the device file for evdev
  * @param dev_name set the evdev device filename
  * @return true: the device file set complete
